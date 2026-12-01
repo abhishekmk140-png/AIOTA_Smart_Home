@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Eye, EyeOff, Fan, Home,
+  AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
   Layers, Lightbulb, Moon, MoreVertical, Play, Plus, Power, Radio,
   Search, Settings, Shield, ShieldAlert, ShieldCheck, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
@@ -25,7 +25,6 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('aiota-theme') as 'dark' | 'light') || 'dark')
   const [liveBg, setLiveBg] = useState<boolean>(() => localStorage.getItem('aiota-live-bg') !== 'false')
-  const [show3dViewOnly, setShow3dViewOnly] = useState(false)
   const [selectedRoomId, setSelectedRoomId] = useState<number>(1)
 
   const [rooms, setRooms] = useState<Room[]>([])
@@ -234,7 +233,6 @@ export default function App() {
   const timeStr = currentTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
 
   function handleSelectTab(newTab: Tab) {
-    setShow3dViewOnly(false)
     setTab(newTab)
   }
 
@@ -616,22 +614,12 @@ export default function App() {
               </div>
             </div>
             <div className="top-icons">
-              {liveBg && (
-                <button
-                  className={`icon-pill-btn ${show3dViewOnly ? 'active' : ''}`}
-                  title={show3dViewOnly ? 'Show Dashboard Controls' : 'Pure 3D Office View (Hide Buttons)'}
-                  onClick={() => setShow3dViewOnly((v) => !v)}
-                >
-                  {show3dViewOnly ? <EyeOff size={17} color="var(--accent)" /> : <Eye size={17} />}
-                </button>
-              )}
               <button
                 className={`icon-pill-btn ${liveBg ? 'active' : ''}`}
                 title={liveBg ? '3D Live Wallpaper Active (Click to toggle)' : 'Enable 3D Live Wallpaper'}
                 onClick={() => {
                   const next = !liveBg
                   setLiveBg(next)
-                  if (!next) setShow3dViewOnly(false)
                   setToastMsg(next ? '3D Live Background Enabled' : 'Standard Background Enabled')
                   setTimeout(() => setToastMsg(''), 2500)
                 }}
@@ -647,7 +635,6 @@ export default function App() {
             </div>
           </div>
 
-          {!show3dViewOnly && (
           <div className="user-greeting">
             <div className="greeting-text">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -670,12 +657,10 @@ export default function App() {
               <span>{onlineNodes || 3} Nodes Live</span>
             </div>
           </div>
-          )}
         </div>
       </header>
 
       {/* Main Content Area (Expands to Fullscreen on Laptop) */}
-      {!show3dViewOnly && (
       <div className="app-content-wrapper">
         {/* Alerts & Toasts */}
         {error && (
@@ -1420,7 +1405,6 @@ export default function App() {
           </div>
         )}
       </div>
-      )}
 
       {/* Bottom Navigation Dock */}
       <nav className="mobile-bottom-nav">
