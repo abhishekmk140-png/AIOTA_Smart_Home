@@ -86,7 +86,7 @@ export default function App() {
   // ESP32 Hardware IP state
   const [esp32Ip, setEsp32Ip] = useState(() => {
     const saved = localStorage.getItem('aiota-esp32-ip')
-    return saved && saved !== '192.168.1.100' && saved !== '192.168.1.32' && saved !== '192.168.1.11' ? saved : '192.168.1.8'
+    return saved && saved !== '192.168.1.100' && saved !== '192.168.1.32' && saved !== '192.168.1.11' && saved !== '192.168.1.8' ? saved : '192.168.1.22'
   })
   const [esp32Status, setEsp32Status] = useState<string | null>(null)
   const [isTestingEsp32, setIsTestingEsp32] = useState(false)
@@ -151,7 +151,7 @@ export default function App() {
       setDevices(d)
       if (d.length > 0 && d[0].ip_address) {
         const boardIp = d[0].ip_address
-        setEsp32Ip((prev) => (!prev || prev === '192.168.1.11' || prev === '192.168.1.34' ? boardIp : prev))
+        setEsp32Ip((prev) => (!prev || prev === '192.168.1.11' || prev === '192.168.1.34' || prev === '192.168.1.8' ? boardIp : prev))
         localStorage.setItem('aiota-esp32-ip', boardIp)
       }
       if (r.length > 0) {
@@ -598,6 +598,7 @@ export default function App() {
         }
         setEsp32Status(`Connected: Waveshare ESP32-S3 6CH (Active on ${activeIp})`)
         setToastMsg(`Waveshare ESP32-S3 reached at ${activeIp}`)
+        await refresh()
       } else {
         setEsp32Status(`Unreachable: ${res.error || 'Connection failed'}`)
         setError(`Could not reach ESP32 at ${esp32Ip.trim()}`)

@@ -6,11 +6,7 @@ def utcnow():
 
 class NodeTracker:
     def __init__(self):
-        self._nodes: Dict[str, Dict[str, Any]] = {
-            "aiota-living": {"last_seen": utcnow(), "ip_address": "192.168.1.101", "rssi": -58},
-            "aiota-bedroom": {"last_seen": utcnow(), "ip_address": "192.168.1.102", "rssi": -64},
-            "aiota-kitchen": {"last_seen": utcnow(), "ip_address": "192.168.1.103", "rssi": -61},
-        }
+        self._nodes: Dict[str, Dict[str, Any]] = {}
 
     def record_heartbeat(self, node_id: str, ip_address: str | None = None, telemetry_data: dict | None = None):
         if node_id not in self._nodes:

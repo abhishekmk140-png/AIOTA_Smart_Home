@@ -27,7 +27,7 @@ public class SleepUtil {
 [SleepUtil]::SetThreadExecutionState([SleepUtil]::ES_CONTINUOUS -bor [SleepUtil]::ES_SYSTEM_REQUIRED -bor [SleepUtil]::ES_AWAYMODE_REQUIRED) | Out-Null
 
 $EndTime = (Get-Date).AddHours($DurationHours)
-$TunnelUrl = "https://dallas-dishes-retained-federation.trycloudflare.com"
+$TunnelUrl = "https://converted-orchestra-pool-baking.trycloudflare.com"
 $LogPath = "$PSScriptRoot\watchdog_uptime.log"
 
 function Log-Message($msg) {

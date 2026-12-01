@@ -125,5 +125,13 @@ async def set_board_ip(payload: BoardIpPayload, db: AsyncSession = Depends(get_d
     return {"ok": True, "ip_address": clean_ip}
 
 @router.post("/ping-board")
-async def ping_board(payload: BoardPingPayload):
-    return await probe_esp32_hardware(payload.ip_address)
+async def ping_board(payload: BoardPingPayload, db: AsyncSession = Depends(get_db)):
+    res = await probe_esp32_hardware(payload.ip_address)
+    if res.get("online") and res.get("ip_address"):
+        discovered_ip = res["ip_address"]
+        nid = res.get("node_id", "aiota-living")
+        await db.execute(
+            update(Device).where(Device.node_id == nid).values(ip_address=discovered_ip)
+        )
+        await db.commit()
+    return res

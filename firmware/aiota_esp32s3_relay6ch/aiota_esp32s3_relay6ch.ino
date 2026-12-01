@@ -29,7 +29,7 @@ const char* NODE_ID = "aiota-living";
 
 // AIOTA Backend API & MQTT Configuration
 // Set to this laptop's Wi-Fi IP address on port 8000
-const char* API_BASE = "http://192.168.1.10:8000";
+const char* API_BASE = "http://192.168.1.11:8000";
 
 // AIOTA MQTT Cloud Broker Configuration
 const bool MQTT_ENABLED = true;

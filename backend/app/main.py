@@ -2,13 +2,30 @@ import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import select, update
 from .config import settings
 from .database import engine, Base, SessionLocal
 from .models import Room, Device, AutomationRule, Scene, Activity
 from .routers import rooms, devices, telemetry, automations, nodes
 from .services.events import hub
 from .services.telemetry_simulator import run_telemetry_simulator
+from .services.http_transport import discover_esp32_on_lan
+
+
+async def _auto_bind_esp32():
+    """Locate the physical ESP32-S3 on the LAN at startup and sync its IP to SQLite."""
+    try:
+        res = await discover_esp32_on_lan()
+        if res and res.get("ip_address"):
+            async with SessionLocal() as db:
+                await db.execute(
+                    update(Device)
+                    .where(Device.node_id == res.get("node_id", "aiota-living"))
+                    .values(ip_address=res["ip_address"])
+                )
+                await db.commit()
+    except Exception as exc:
+        print(f"[DISCOVERY] Startup ESP32 bind skipped: {exc}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -59,9 +76,11 @@ async def lifespan(app: FastAPI):
     # Start multi-room MQTT sync service (Gallery, Engineering Hub, Conference)
     from .services.mqtt_multi_sync import run_mqtt_multi_sync
     sync_task = asyncio.create_task(run_mqtt_multi_sync())
+    discovery_task = asyncio.create_task(_auto_bind_esp32())
 
     yield
 
+    discovery_task.cancel()
     sync_task.cancel()
     if sim_task:
         sim_task.cancel()
