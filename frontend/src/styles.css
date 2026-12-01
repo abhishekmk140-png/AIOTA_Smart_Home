@@ -85,9 +85,8 @@ button {
   flex-direction: column;
   position: relative;
   isolation: isolate;
-  overflow-y: auto;
   overflow-x: hidden;
-  padding-bottom: calc(88px + var(--safe-bottom));
+  padding-bottom: 96px;
 }
 
 /* Inner Centered Content Wrapper (Adapts on laptop fullscreen) */
@@ -99,6 +98,7 @@ button {
   flex-direction: column;
   position: relative;
   z-index: 10;
+  padding-bottom: 24px;
 }
 
 /* Top Header */
@@ -747,26 +747,25 @@ button {
 /* Floating Joyful Bottom Navigation Dock */
 .mobile-bottom-nav {
   position: fixed;
-  bottom: 8px;
+  bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 36px);
   max-width: 560px;
-  height: 60px;
+  height: 52px;
   background: linear-gradient(135deg, rgba(17, 24, 43, 0.88) 0%, rgba(10, 15, 30, 0.94) 100%);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid rgba(129, 140, 248, 0.32);
-  border-radius: 36px;
+  border-radius: 26px;
   display: flex;
   align-items: center;
   justify-content: space-around;
   padding: 0 12px;
   z-index: 50;
-  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.55),
-              0 0 25px rgba(99, 102, 241, 0.2),
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.5),
+              0 0 20px rgba(99, 102, 241, 0.18),
               inset 0 1px 1px rgba(255, 255, 255, 0.15);
-  animation: dock-float 4.2s ease-in-out infinite;
   transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -794,11 +793,11 @@ button {
 
 @media (max-width: 600px) {
   .mobile-bottom-nav {
-    bottom: calc(5px + var(--safe-bottom));
-    width: calc(100% - 24px);
+    bottom: calc(2px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 20px);
     max-width: 480px;
-    height: 56px;
-    border-radius: 30px;
+    height: 50px;
+    border-radius: 24px;
   }
 }
 
