@@ -594,7 +594,7 @@ export default function App() {
       {/* Real-Time Interactive 3D WebGL Smart Home & Office Environment */}
       {liveBg && (
         <div className="live-wallpaper-container">
-          <Live3DHomeBackground theme={theme} />
+          <Live3DHomeBackground theme={theme} devices={devices} rooms={rooms} />
           <div className="live-wallpaper-overlay" />
         </div>
       )}
