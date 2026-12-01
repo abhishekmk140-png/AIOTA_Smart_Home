@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
   Layers, Lightbulb, Moon, MoreVertical, Play, Plus, Power, Radio,
-  Search, Settings, Shield, ShieldAlert, ShieldCheck, Sun, Thermometer,
+  Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
   UserCheck, Users
 } from 'lucide-react'
@@ -13,7 +13,7 @@ import { Live3DHomeBackground } from './Live3DHomeBackground'
 import { LiveEnergyMeter } from './LiveEnergyMeter'
 import aiotaLogo from './assets/aiota-logo.png'
 
-type Tab = 'home' | 'automation' | 'energy' | 'security' | 'settings'
+type Tab = 'home' | 'automation' | 'energy' | 'settings'
 
 const iconFor = (kind: string) =>
   kind === 'fan' ? Fan : kind === 'ac' ? AirVent : kind === 'socket' ? PlugZap : Lightbulb
@@ -102,8 +102,6 @@ export default function App() {
     return s ? parseFloat(s) : 0
   })
   const [pirInverted, setPirInverted] = useState<boolean>(() => localStorage.getItem('aiota-pir-inverted') === 'true')
-
-  const [isArmed, setIsArmed] = useState(true)
 
   async function refresh() {
     try {
@@ -209,7 +207,6 @@ export default function App() {
   const liveWatts = devices.reduce((sum, d) => (d.is_on ? sum + (WATTAGE[d.kind] || 30) : sum), 12)
   const todayKwh = latest?.energy_kwh ?? (liveWatts * 0.018)
   const estimatedCost = (todayKwh * 30 * 0.12).toFixed(2)
-  const recentMotion = telemetry.slice(-4).some((t) => t.motion)
 
   const KIND_ORDER: Record<string, number> = { light: 0, fan: 1, ac: 2, socket: 3 }
   const filteredDevices = devices
@@ -1039,74 +1036,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 4. SECURITY TAB */}
-        {tab === 'security' && (
-          <div className="app-section">
-            <div className="section-head-row">
-              <h3>Home Perimeter & Motion</h3>
-              <button
-                className="master-chip"
-                style={{ background: isArmed ? 'var(--green)' : 'var(--red)', color: 'white' }}
-                onClick={() => setIsArmed(!isArmed)}
-              >
-                {isArmed ? 'ARMED' : 'DISARMED'}
-              </button>
-            </div>
-
-            <div
-              className="room-master-card"
-              style={{
-                borderColor: recentMotion ? 'var(--red)' : 'rgba(16,185,129,0.3)',
-                background: recentMotion ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.06)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div
-                  className="tile-icon-bubble"
-                  style={{
-                    background: recentMotion ? 'var(--red)' : 'var(--green)',
-                    color: 'white',
-                    width: 48,
-                    height: 48
-                  }}
-                >
-                  {recentMotion ? <ShieldAlert size={24} /> : <ShieldCheck size={24} />}
-                </div>
-                <div>
-                  <h4 style={{ fontSize: 15 }}>
-                    {recentMotion ? 'Motion Detected in Space' : 'Perimeter Secure'}
-                  </h4>
-                  <p>3 PIR motion sensors monitored across nodes</p>
-                </div>
-              </div>
-            </div>
-
-            <h4 style={{ margin: '20px 0 8px', fontSize: 13, color: 'var(--muted)' }}>SECURITY EVENT LOG</h4>
-            <div style={{ display: 'grid', gap: 8 }}>
-              {activities
-                .filter((a) => a.category === 'security')
-                .slice(0, 6)
-                .map((a) => (
-                  <div key={a.id} className="room-master-card" style={{ marginBottom: 0, padding: '10px 14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <ShieldAlert size={16} color="#ef4444" />
-                      <div>
-                        <b style={{ fontSize: 12 }}>{a.message}</b>
-                        <p>{new Date(a.created_at).toLocaleTimeString()}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              {!activities.some((a) => a.category === 'security') && (
-                <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>
-                  All quiet. No security alert events detected.
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 5. SETTINGS TAB (Organized 2-Column Dashboard Grid) */}
+        {/* 4. SETTINGS TAB (Organized 2-Column Dashboard Grid) */}
         {tab === 'settings' && (
           <div className="app-section">
             <div className="section-head-row">
@@ -1471,16 +1401,6 @@ export default function App() {
           </div>
           <span>Energy</span>
           {tab === 'energy' && <span className="nav-active-pip" />}
-        </button>
-        <button
-          className={`nav-tab-btn ${tab === 'security' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('security')}
-        >
-          <div className="nav-icon-wrapper">
-            <Shield size={20} />
-          </div>
-          <span>Security</span>
-          {tab === 'security' && <span className="nav-active-pip" />}
         </button>
         <button
           className={`nav-tab-btn ${tab === 'settings' ? 'active' : ''}`}
