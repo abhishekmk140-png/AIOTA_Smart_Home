@@ -1181,7 +1181,7 @@ button {
 .live-wallpaper-container {
   position: fixed;
   inset: 0;
-  z-index: -10 !important;
+  z-index: 0 !important;
   overflow: hidden;
   pointer-events: none;
 }
@@ -1209,12 +1209,13 @@ button {
 .live-wallpaper-overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 30%, rgba(15, 23, 42, 0.25) 0%, rgba(11, 15, 25, 0.75) 100%);
+  background: radial-gradient(circle at 50% 35%, rgba(9, 13, 22, 0.06) 0%, rgba(9, 13, 22, 0.32) 100%);
 }
 
 [data-theme='light'] .live-wallpaper-overlay {
-  background: radial-gradient(circle at 50% 30%, rgba(248, 250, 252, 0.25) 0%, rgba(241, 245, 249, 0.65) 100%);
+  background: radial-gradient(circle at 50% 30%, rgba(248, 250, 252, 0.2) 0%, rgba(241, 245, 249, 0.55) 100%);
 }
 
 /* Glassmorphism over 3D wallpaper */
@@ -1243,34 +1244,36 @@ button {
 
 /* Dark theme card contrast over 3D scene */
 .mobile-app.has-live-bg .mobile-header {
-  background: rgba(11, 15, 25, 0.88);
+  background: rgba(11, 15, 25, 0.72);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
 
 .mobile-app.has-live-bg .device-tile {
-  background: rgba(15, 23, 42, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .mobile-app.has-live-bg .device-tile.is-on {
-  background: rgba(30, 41, 59, 0.92);
+  background: rgba(30, 41, 59, 0.8);
   border: 1.5px solid rgba(129, 140, 248, 0.55);
   box-shadow: 0 8px 30px rgba(99, 102, 241, 0.3);
 }
 
 .mobile-app.has-live-bg .room-master-card {
-  background: rgba(15, 23, 42, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .mobile-app.has-live-bg .env-pill,
 .mobile-app.has-live-bg .pir-motion-banner,
-.mobile-app.has-live-bg .scene-chip {
-  background: rgba(15, 23, 42, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.mobile-app.has-live-bg .scene-chip,
+.mobile-app.has-live-bg .card,
+.mobile-app.has-live-bg .mobile-scene-card {
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 

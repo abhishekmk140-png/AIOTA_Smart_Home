@@ -16,8 +16,8 @@ export function Live3DHomeBackground({ theme = 'dark' }: Live3DHomeBackgroundPro
     const scene = new THREE.Scene()
     const isDark = theme === 'dark'
 
-    scene.background = new THREE.Color(isDark ? 0x090d16 : 0xf1f5f9)
-    scene.fog = new THREE.FogExp2(isDark ? 0x090d16 : 0xf1f5f9, 0.028)
+    scene.background = new THREE.Color(isDark ? 0x10192d : 0xf1f5f9)
+    scene.fog = new THREE.FogExp2(isDark ? 0x10192d : 0xf1f5f9, isDark ? 0.014 : 0.025)
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -34,26 +34,26 @@ export function Live3DHomeBackground({ theme = 'dark' }: Live3DHomeBackgroundPro
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = isDark ? 1.15 : 1.05
+    renderer.toneMappingExposure = isDark ? 1.45 : 1.05
     renderer.domElement.style.position = 'absolute'
     renderer.domElement.style.inset = '0'
     renderer.domElement.style.width = '100%'
     renderer.domElement.style.height = '100%'
     renderer.domElement.style.pointerEvents = 'none'
-    renderer.domElement.style.zIndex = '-1'
+    renderer.domElement.style.zIndex = '0'
     container.appendChild(renderer.domElement)
 
     // 2. Lighting System
     const ambientLight = new THREE.AmbientLight(
-      isDark ? 0x1e293b : 0xe2e8f0,
-      isDark ? 1.2 : 1.8
+      isDark ? 0x94a3b8 : 0xe2e8f0,
+      isDark ? 1.75 : 1.8
     )
     scene.add(ambientLight)
 
     // Window daylight / moonlight directional light
     const windowLight = new THREE.DirectionalLight(
-      isDark ? 0x60a5fa : 0xffedd5,
-      isDark ? 1.5 : 2.2
+      isDark ? 0x7dd3fc : 0xffedd5,
+      isDark ? 2.6 : 2.2
     )
     windowLight.position.set(6, 6, -3)
     windowLight.castShadow = true
@@ -62,41 +62,41 @@ export function Live3DHomeBackground({ theme = 'dark' }: Live3DHomeBackgroundPro
     scene.add(windowLight)
 
     // Smart IoT warm ceiling spotlight
-    const ceilingSpot = new THREE.SpotLight(0xf59e0b, isDark ? 2.8 : 1.5, 12, Math.PI / 4, 0.4)
+    const ceilingSpot = new THREE.SpotLight(0xfbbf24, isDark ? 4.2 : 1.5, 14, Math.PI / 3.5, 0.45)
     ceilingSpot.position.set(0, 4.5, 0)
     ceilingSpot.target.position.set(0, 0, 0)
     scene.add(ceilingSpot)
     scene.add(ceilingSpot.target)
 
     // Smart neon cyan accent light (desk / hub)
-    const neonCyanLight = new THREE.PointLight(0x06b6d4, isDark ? 2.5 : 1.2, 6)
+    const neonCyanLight = new THREE.PointLight(0x22d3ee, isDark ? 4.5 : 1.2, 10)
     neonCyanLight.position.set(-1.8, 1.8, 0.5)
     scene.add(neonCyanLight)
 
     // Smart indigo accent light (shelves / lounge)
-    const neonVioletLight = new THREE.PointLight(0x8b5cf6, isDark ? 2.0 : 1.0, 7)
+    const neonVioletLight = new THREE.PointLight(0xa78bfa, isDark ? 4.0 : 1.0, 10)
     neonVioletLight.position.set(2.2, 2.0, -1.5)
     scene.add(neonVioletLight)
 
     // 3. Materials
     const floorMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x1e2230 : 0xe2e8f0,
+      color: isDark ? 0x2b364d : 0xe2e8f0,
       roughness: 0.35,
       metalness: 0.15,
     })
 
     const wallMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x111625 : 0xf8fafc,
-      roughness: 0.85,
+      color: isDark ? 0x1e293b : 0xf8fafc,
+      roughness: 0.8,
     })
 
     const slatMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x1a2133 : 0xcbd5e1,
-      roughness: 0.6,
+      color: isDark ? 0x334155 : 0xcbd5e1,
+      roughness: 0.55,
     })
 
     const deskMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x0f172a : 0x334155,
+      color: isDark ? 0x25324a : 0x334155,
       roughness: 0.25,
       metalness: 0.3,
     })
@@ -111,8 +111,8 @@ export function Live3DHomeBackground({ theme = 'dark' }: Live3DHomeBackgroundPro
     })
 
     const sofaMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x252e42 : 0x64748b,
-      roughness: 0.9,
+      color: isDark ? 0x3b4963 : 0x64748b,
+      roughness: 0.85,
     })
 
     const screenMat = new THREE.MeshBasicMaterial({
@@ -365,8 +365,8 @@ export function Live3DHomeBackground({ theme = 'dark' }: Live3DHomeBackgroundPro
 
       // Pulse IoT lighting
       const pulse = 1 + Math.sin(elapsed * 2.0) * 0.15
-      neonCyanLight.intensity = (isDark ? 2.5 : 1.2) * pulse
-      neonVioletLight.intensity = (isDark ? 2.0 : 1.0) * (1 + Math.cos(elapsed * 1.5) * 0.15)
+      neonCyanLight.intensity = (isDark ? 4.5 : 1.2) * pulse
+      neonVioletLight.intensity = (isDark ? 4.0 : 1.0) * (1 + Math.cos(elapsed * 1.5) * 0.15)
       panelGlow.scale.set(1 + Math.sin(elapsed * 3.0) * 0.04, 1, 1)
 
       // Drift dust motes
@@ -412,7 +412,7 @@ export function Live3DHomeBackground({ theme = 'dark' }: Live3DHomeBackgroundPro
         inset: 0,
         width: '100%',
         height: '100%',
-        zIndex: -1,
+        zIndex: 0,
         pointerEvents: 'none',
         overflow: 'hidden',
       }}
