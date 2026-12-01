@@ -10,6 +10,7 @@ import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
 import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import { Live3DHomeBackground } from './Live3DHomeBackground'
+import { LiveEnergyMeter } from './LiveEnergyMeter'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'energy' | 'security' | 'settings'
@@ -1671,54 +1672,17 @@ export default function App() {
         {tab === 'energy' && (
           <div className="app-section">
             <div className="section-head-row">
-              <h3>Live Power & Energy Usage</h3>
+              <h3>Live Energy Meter</h3>
             </div>
 
-            <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div className="tile-icon-bubble" style={{ background: 'var(--accent)', color: 'white', width: 48, height: 48 }}>
-                  <Zap size={24} />
-                </div>
-                <div>
-                  <small style={{ color: 'var(--muted)', fontSize: 10, textTransform: 'uppercase' }}>Live House Draw</small>
-                  <h2 style={{ margin: 0, fontSize: 26, fontFamily: 'Manrope' }}>{liveWatts} W</h2>
-                </div>
-              </div>
-
-              <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                <div>
-                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>Today's Energy</span>
-                  <b style={{ display: 'block', fontSize: 16, fontFamily: 'Manrope' }}>{todayKwh.toFixed(2)} kWh</b>
-                </div>
-                <div>
-                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>Est. Monthly Cost</span>
-                  <b style={{ display: 'block', fontSize: 16, fontFamily: 'Manrope' }}>${estimatedCost}</b>
-                </div>
-              </div>
-            </div>
-
-            <h4 style={{ margin: '20px 0 8px', fontSize: 13, color: 'var(--muted)' }}>CONSUMPTION BY APPLIANCE TYPE</h4>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {[
-                { label: 'Air Conditioners', icon: AirVent, watts: 1400, count: devices.filter((d) => d.kind === 'ac' && d.is_on).length },
-                { label: 'Ceiling & Exhaust Fans', icon: Fan, watts: 65, count: devices.filter((d) => d.kind === 'fan' && d.is_on).length },
-                { label: 'LED Lighting', icon: Lightbulb, watts: 15, count: devices.filter((d) => d.kind === 'light' && d.is_on).length },
-                { label: 'Wall Sockets', icon: PlugZap, watts: 120, count: devices.filter((d) => d.kind === 'socket' && d.is_on).length },
-              ].map(({ label, icon: Icon, watts, count }) => (
-                <div key={label} className="room-master-card" style={{ marginBottom: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Icon size={20} color="var(--accent-light)" />
-                    <div>
-                      <b style={{ fontSize: 13 }}>{label}</b>
-                      <p>{count} running ({count * watts} W)</p>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: count > 0 ? 'var(--green)' : 'var(--muted)' }}>
-                    {count > 0 ? `${count * watts} W` : '0 W'}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <LiveEnergyMeter
+              liveWatts={liveWatts}
+              todayKwh={todayKwh}
+              estimatedCost={estimatedCost}
+              devices={devices}
+              rooms={rooms}
+              wattageMap={WATTAGE}
+            />
           </div>
         )}
 
