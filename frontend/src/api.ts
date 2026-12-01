@@ -1,6 +1,6 @@
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
 
-export const DEFAULT_REMOTE_BACKEND = 'https://converted-orchestra-pool-baking.trycloudflare.com'
+export const DEFAULT_REMOTE_BACKEND = 'https://reducing-graph-interpretation-footage.trycloudflare.com'
 
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
