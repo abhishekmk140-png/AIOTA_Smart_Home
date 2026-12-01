@@ -1659,3 +1659,288 @@ button {
     font-size: 9px !important;
   }
 }
+
+/* ========================================================
+   3D Tactile Button System (Dark & Light Themes)
+   ======================================================== */
+.btn-primary,
+.btn-secondary,
+.master-chip,
+.room-pill,
+.icon-pill-btn,
+.section-action-link {
+  position: relative;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.14s ease,
+              background 0.18s ease,
+              border-color 0.18s ease !important;
+}
+
+/* Primary 3D Action Button */
+.btn-primary {
+  background: linear-gradient(180deg, #7478ff 0%, #5558e6 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 4px 0 #3730a3,
+              0 7px 16px rgba(79, 70, 229, 0.38),
+              inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #3730a3,
+              0 10px 22px rgba(79, 70, 229, 0.45),
+              inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+}
+.btn-primary:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1px 0 #3730a3,
+              0 2px 6px rgba(79, 70, 229, 0.3),
+              inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Secondary 3D Button */
+.btn-secondary {
+  background: linear-gradient(180deg, #1d2740 0%, #131b2e 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 4px 0 #090d16,
+              0 6px 14px rgba(0, 0, 0, 0.35),
+              inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  border-color: rgba(129, 140, 248, 0.45) !important;
+  box-shadow: 0 5px 0 #090d16,
+              0 8px 18px rgba(0, 0, 0, 0.42),
+              inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.btn-secondary:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1px 0 #090d16,
+              0 2px 6px rgba(0, 0, 0, 0.28),
+              inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+:root[data-theme="light"] .btn-secondary {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%) !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 0 #cbd5e1,
+              0 6px 14px rgba(15, 23, 42, 0.08),
+              inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+:root[data-theme="light"] .btn-secondary:hover {
+  box-shadow: 0 5px 0 #cbd5e1,
+              0 8px 18px rgba(15, 23, 42, 0.12),
+              inset 0 1px 0 #ffffff !important;
+}
+:root[data-theme="light"] .btn-secondary:active {
+  box-shadow: 0 1px 0 #cbd5e1,
+              0 2px 4px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 3D Master Chips (ALL ON, ALL OFF, ACTIVATE, Voice Toggle) */
+.master-chip {
+  background: linear-gradient(180deg, #1e2942 0%, #131b2e 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 3px 0 #090d16,
+              0 5px 10px rgba(0, 0, 0, 0.3),
+              inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.master-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #090d16,
+              0 7px 14px rgba(0, 0, 0, 0.36),
+              inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.master-chip:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 #090d16,
+              0 2px 4px rgba(0, 0, 0, 0.24) !important;
+}
+
+.master-chip.on {
+  background: linear-gradient(180deg, #7478ff 0%, #4f46e5 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 3px 0 #312e81,
+              0 5px 14px rgba(79, 70, 229, 0.35),
+              inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.master-chip.on:hover {
+  box-shadow: 0 4px 0 #312e81,
+              0 7px 18px rgba(79, 70, 229, 0.45),
+              inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.master-chip.on:active {
+  box-shadow: 0 1px 0 #312e81,
+              0 2px 5px rgba(79, 70, 229, 0.3) !important;
+}
+
+.master-chip.off {
+  background: linear-gradient(180deg, #27324d 0%, #192238 100%);
+  color: #e2e8f0;
+  border-color: rgba(248, 113, 113, 0.28);
+  box-shadow: 0 3px 0 #090d16,
+              0 5px 12px rgba(0, 0, 0, 0.3),
+              inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="light"] .master-chip:not(.on) {
+  background: linear-gradient(180deg, #ffffff 0%, #edf2f7 100%);
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  box-shadow: 0 3px 0 #cbd5e1,
+              0 4px 10px rgba(15, 23, 42, 0.08),
+              inset 0 1px 0 #ffffff;
+}
+:root[data-theme="light"] .master-chip:not(.on):active {
+  box-shadow: 0 1px 0 #cbd5e1,
+              0 2px 4px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* 3D Room Filter Pills */
+.room-pill {
+  background: linear-gradient(180deg, #1b243b 0%, #12192b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 3px 0 #080c14,
+              0 4px 10px rgba(0, 0, 0, 0.28),
+              inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.room-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #080c14,
+              0 6px 14px rgba(0, 0, 0, 0.34),
+              inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.room-pill.active {
+  background: linear-gradient(180deg, #7478ff 0%, #4f46e5 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 3px 0 #312e81,
+              0 6px 16px var(--accent-glow),
+              inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.room-pill:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 #080c14,
+              0 2px 4px rgba(0, 0, 0, 0.22) !important;
+}
+.room-pill.active:active {
+  box-shadow: 0 1px 0 #312e81,
+              0 2px 6px var(--accent-glow) !important;
+}
+
+:root[data-theme="light"] .room-pill:not(.active) {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f6 100%);
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  box-shadow: 0 3px 0 #cbd5e1,
+              0 4px 10px rgba(15, 23, 42, 0.06),
+              inset 0 1px 0 #ffffff;
+}
+:root[data-theme="light"] .room-pill:not(.active):active {
+  box-shadow: 0 1px 0 #cbd5e1 !important;
+}
+
+/* 3D Top Header & Tile Icon Keycaps */
+.icon-pill-btn {
+  background: linear-gradient(180deg, #1d2740 0%, #12192b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 3px 0 #080c14,
+              0 4px 10px rgba(0, 0, 0, 0.28),
+              inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.icon-pill-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #080c14,
+              0 6px 12px rgba(0, 0, 0, 0.35),
+              inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.icon-pill-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 #080c14,
+              0 2px 4px rgba(0, 0, 0, 0.25) !important;
+}
+
+:root[data-theme="light"] .icon-pill-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%);
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  box-shadow: 0 3px 0 #cbd5e1,
+              0 4px 8px rgba(15, 23, 42, 0.07),
+              inset 0 1px 0 #ffffff;
+}
+:root[data-theme="light"] .icon-pill-btn:active {
+  box-shadow: 0 1px 0 #cbd5e1 !important;
+}
+
+/* 3D Section Action Pills (+ Add Appliance, + New Scene) */
+.section-action-link {
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.22) 0%, rgba(79, 70, 229, 0.14) 100%);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  box-shadow: 0 3px 0 rgba(49, 46, 129, 0.6),
+              0 4px 10px rgba(79, 70, 229, 0.16),
+              inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.section-action-link:hover {
+  transform: translateY(-1px);
+}
+.section-action-link:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 rgba(49, 46, 129, 0.6) !important;
+}
+
+/* 3D Recessed Toggle Track + Glossy Sphere Thumb */
+.mobile-toggle {
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45),
+              0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+.mobile-toggle span {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4),
+              inset 0 1px 1px #ffffff !important;
+}
+
+/* 3D Tactile Device Tiles & Scene Cards */
+.device-tile {
+  box-shadow: 0 4px 0 rgba(6, 10, 20, 0.85),
+              0 10px 20px -6px rgba(0, 0, 0, 0.45),
+              inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+.device-tile:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1px 0 rgba(6, 10, 20, 0.85),
+              0 4px 10px -4px rgba(0, 0, 0, 0.35) !important;
+}
+:root[data-theme="light"] .device-tile {
+  box-shadow: 0 4px 0 #cbd5e1,
+              0 8px 18px rgba(15, 23, 42, 0.08),
+              inset 0 1px 0 #ffffff !important;
+}
+:root[data-theme="light"] .device-tile:active {
+  box-shadow: 0 1px 0 #cbd5e1,
+              0 3px 8px rgba(15, 23, 42, 0.06) !important;
+}
+
+.mobile-scene-card {
+  box-shadow: 0 4px 0 rgba(6, 10, 20, 0.85),
+              0 8px 18px -6px rgba(0, 0, 0, 0.4),
+              inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+:root[data-theme="light"] .mobile-scene-card {
+  box-shadow: 0 4px 0 #cbd5e1,
+              0 8px 16px rgba(15, 23, 42, 0.08),
+              inset 0 1px 0 #ffffff !important;
+}
+
+/* 3D Bottom Nav Active Tab Keycap */
+.nav-tab-btn.active .nav-icon-wrapper {
+  background: linear-gradient(180deg, rgba(129, 140, 248, 0.34) 0%, rgba(79, 70, 229, 0.24) 100%) !important;
+  box-shadow: 0 3px 0 rgba(49, 46, 129, 0.75),
+              0 6px 14px rgba(99, 102, 241, 0.38),
+              inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.nav-tab-btn:active .nav-icon-wrapper {
+  transform: translateY(1px) scale(0.96) !important;
+}
+
