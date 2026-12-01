@@ -211,7 +211,15 @@ export default function App() {
   const estimatedCost = (todayKwh * 30 * 0.12).toFixed(2)
   const recentMotion = telemetry.slice(-4).some((t) => t.motion)
 
-  const filteredDevices = devices.filter((d) => d.room_id === selectedRoomId)
+  const KIND_ORDER: Record<string, number> = { light: 0, fan: 1, ac: 2, socket: 3 }
+  const filteredDevices = devices
+    .filter((d) => d.room_id === selectedRoomId)
+    .slice()
+    .sort((a, b) => {
+      const ka = KIND_ORDER[a.kind] ?? 9
+      const kb = KIND_ORDER[b.kind] ?? 9
+      return ka !== kb ? ka - kb : a.channel - b.channel
+    })
   const activeInRoom = activeRoom && activeRoom.devices ? activeRoom.devices.filter((d) => d.is_on).length : 0
 
   const [currentTime, setCurrentTime] = useState(new Date())
@@ -682,7 +690,7 @@ export default function App() {
         {/* 1. HOME TAB */}
         {tab === 'home' && (
           <>
-            {/* Environment Strip (Temperature, Humidity, Air Quality, Power) */}
+            {/* 1. Live Environment Overview Strip */}
             <div className="env-strip">
               <div className="env-pill temp">
                 <Thermometer size={18} />
@@ -714,57 +722,19 @@ export default function App() {
               </div>
             </div>
 
-            {/* Live PIR Motion Sensor Bar (Near Below Temperature) */}
-            <div style={{ padding: '0 20px 8px' }}>
-              <div className={`pir-motion-banner ${isOccupied ? 'occupied' : 'vacant'}`}>
-                <div className="pir-banner-left">
-                  <div className="pir-icon-box">
-                    {isOccupied ? <Users size={16} /> : <UserCheck size={16} />}
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="pir-banner-title">PIR MOTION</span>
-                      <span className={`pir-status-chip ${isOccupied ? 'chip-occupied' : 'chip-vacant'}`}>
-                        <span className="pir-pulse-dot" />
-                        {isOccupied ? 'Occupied' : 'Clear'}
-                      </span>
-                      <button
-                        className="master-chip"
-                        style={{ fontSize: 9, padding: '1px 6px', height: 'auto', borderRadius: 5, cursor: 'pointer' }}
-                        onClick={() => {
-                          const nv = !pirInverted
-                          setPirInverted(nv)
-                          localStorage.setItem('aiota-pir-inverted', String(nv))
-                          setToastMsg(`PIR logic set to ${nv ? 'Active-LOW (Inverted)' : 'Active-HIGH (Standard)'}`)
-                        }}
-                      >
-                        {pirInverted ? 'Inverted' : 'Standard'}
-                      </button>
-                    </div>
-                    <span className="pir-banner-sub">
-                      {isOccupied
-                        ? 'Motion actively detected · Space occupied'
-                        : 'No motion detected · Space is clear'}
-                    </span>
-                  </div>
-                </div>
-                <div className="pir-banner-right">
-                  <span className="pir-node-tag">GPIO 4</span>
-                </div>
+            {/* 2. Room Navigation Pills */}
+            <div className="room-filter-bar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
+                {rooms.map((r) => (
+                  <button
+                    key={r.id}
+                    className={`room-pill ${selectedRoomId === r.id ? 'active' : ''}`}
+                    onClick={() => setSelectedRoomId(r.id)}
+                  >
+                    {r.name}
+                  </button>
+                ))}
               </div>
-            </div>
-
-            {/* Room Filter Bar */}
-            <div className="room-filter-bar">
-              {rooms.map((r) => (
-                <button
-                  key={r.id}
-                  className={`room-pill ${selectedRoomId === r.id ? 'active' : ''}`}
-                  onClick={() => setSelectedRoomId(r.id)}
-                >
-                  {r.name}
-                </button>
-              ))}
               <button
                 className="room-pill configure-pill"
                 onClick={() => setShowRoomConfig(true)}
@@ -775,9 +745,9 @@ export default function App() {
               </button>
             </div>
 
-            {/* Room Master Switch */}
-            {activeRoom && (
-              <div style={{ padding: '0 20px 6px' }}>
+            {/* 3. Paired Room Master Switch & Live PIR Motion Row */}
+            <div className="home-status-pair">
+              {activeRoom && (
                 <div className="room-master-card">
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -799,8 +769,45 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+              )}
+
+              <div className={`pir-motion-banner ${isOccupied ? 'occupied' : 'vacant'}`}>
+                <div className="pir-banner-left">
+                  <div className="pir-icon-box">
+                    {isOccupied ? <Users size={16} /> : <UserCheck size={16} />}
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="pir-banner-title">PIR MOTION</span>
+                      <span className={`pir-status-chip ${isOccupied ? 'chip-occupied' : 'chip-vacant'}`}>
+                        <span className="pir-pulse-dot" />
+                        {isOccupied ? 'Occupied' : 'Clear'}
+                      </span>
+                      <button
+                        className="master-chip"
+                        style={{ fontSize: 9, padding: '2px 7px', height: 'auto', borderRadius: 6, cursor: 'pointer' }}
+                        onClick={() => {
+                          const nv = !pirInverted
+                          setPirInverted(nv)
+                          localStorage.setItem('aiota-pir-inverted', String(nv))
+                          setToastMsg(`PIR logic set to ${nv ? 'Active-LOW (Inverted)' : 'Active-HIGH (Standard)'}`)
+                        }}
+                      >
+                        {pirInverted ? 'Inverted' : 'Standard'}
+                      </button>
+                    </div>
+                    <span className="pir-banner-sub">
+                      {isOccupied
+                        ? 'Motion detected · Space occupied'
+                        : 'No motion · Space is clear'}
+                    </span>
+                  </div>
+                </div>
+                <div className="pir-banner-right">
+                  <span className="pir-node-tag">GPIO 4</span>
+                </div>
               </div>
-            )}
+            </div>
 
             {/* Native Responsive Device Grid (Fullscreen Laptop / 2-Col Mobile) */}
             <div className="app-section">
@@ -953,6 +960,64 @@ export default function App() {
               tempOffset={tempOffset}
               humOffset={humOffset}
             />
+
+            {/* Smart Automation Rules */}
+            <div className="section-head-row" style={{ marginTop: 18 }}>
+              <h3>Smart Automation Rules ({rules.length})</h3>
+              <button className="section-action-link" onClick={() => setShowAddRule(true)}>
+                + New Rule
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gap: 10 }}>
+              {rules.map((rule) => (
+                <div key={rule.id} className="room-master-card" style={{ marginBottom: 0 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <h4 style={{ margin: 0 }}>{rule.name}</h4>
+                      <span
+                        className="node-pulse-badge"
+                        style={{
+                          fontSize: 10,
+                          padding: '2px 8px',
+                          color: rule.is_enabled ? 'var(--green)' : 'var(--muted)',
+                          borderColor: rule.is_enabled ? 'rgba(16,185,129,0.3)' : 'var(--line)',
+                        }}
+                      >
+                        {rule.is_enabled ? 'ENABLED' : 'PAUSED'}
+                      </span>
+                    </div>
+                    <p style={{ margin: '4px 0 0' }}>
+                      If <b>{rule.sensor}</b> {rule.operator} <b>{rule.threshold_value}</b> →{' '}
+                      <b>{rule.action === 'turn_on' ? 'Turn ON' : 'Turn OFF'}</b>{' '}
+                      {rule.target_device?.name || `Device #${rule.target_device_id}`}
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div
+                      className={`mobile-toggle ${rule.is_enabled ? 'on' : ''}`}
+                      onClick={() => handleToggleRule(rule.id)}
+                      title={rule.is_enabled ? 'Pause rule' : 'Enable rule'}
+                    >
+                      <span />
+                    </div>
+                    <button
+                      className="icon-pill-btn"
+                      style={{ color: 'var(--red)', width: 32, height: 32 }}
+                      title="Delete rule"
+                      onClick={() => handleDeleteRule(rule.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {rules.length === 0 && (
+                <div className="room-master-card" style={{ justifyContent: 'center', color: 'var(--muted)', fontSize: 12 }}>
+                  No automation rules configured yet. Tap "+ New Rule" to automate appliances by temperature, humidity, AQI, or PIR motion.
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1041,328 +1106,297 @@ export default function App() {
           </div>
         )}
 
-        {/* 5. SETTINGS TAB (Wi-Fi Manager, Localhost, Nodes & Preferences) */}
+        {/* 5. SETTINGS TAB (Organized 2-Column Dashboard Grid) */}
         {tab === 'settings' && (
           <div className="app-section">
             <div className="section-head-row">
               <h3>System Settings & Network</h3>
             </div>
 
-            {/* 3D Live Background Wallpaper Setting */}
-            <h4 style={{ margin: '14px 0 8px', fontSize: 13, color: 'var(--muted)' }}>3D LIVE SMART HOME & OFFICE ENVIRONMENT</h4>
-            <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 10, background: 'linear-gradient(135deg, #6366f1, #06b6d4)', display: 'grid', placeItems: 'center', color: '#fff', boxShadow: '0 4px 12px rgba(99,102,241,0.3)' }}>
-                    <Layers size={22} />
+            <h4 style={{ margin: '10px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
+              APPEARANCE & HARDWARE
+            </h4>
+            <div className="settings-grid">
+              {/* 3D Live Background Wallpaper Setting */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(135deg, #6366f1, #06b6d4)', display: 'grid', placeItems: 'center', color: '#fff', flexShrink: 0, boxShadow: '0 4px 12px rgba(99,102,241,0.3)' }}>
+                      <Layers size={20} />
+                    </div>
+                    <div>
+                      <h4 style={{ fontSize: 14, margin: 0 }}>3D Live Office Background</h4>
+                      <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
+                        Conference Room, Hall & Development Area in real-time WebGL
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    className={`master-chip ${liveBg ? 'on' : 'off'}`}
+                    style={{ minWidth: 68 }}
+                    onClick={() => {
+                      const next = !liveBg
+                      setLiveBg(next)
+                      setToastMsg(next ? '3D Live WebGL Background Enabled' : 'Standard Background Enabled')
+                      setTimeout(() => setToastMsg(''), 2500)
+                    }}
+                  >
+                    {liveBg ? 'ACTIVE' : 'OFF'}
+                  </button>
+                </div>
+              </div>
+
+              {/* ESP32 Hardware Relays Board Configuration */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <div>
-                    <h4 style={{ fontSize: 13, margin: 0 }}>Real-Time 3D Interactive WebGL Room</h4>
+                    <h4 style={{ margin: 0, fontSize: 14 }}>ESP32-S3 Relay Hardware IP</h4>
                     <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
-                      Interactive 3D smart home & office with responsive mouse/touch orbit, glowing IoT lighting & ambient motion
+                      Active board: <strong>{devices[0]?.ip_address || '192.168.1.22'}</strong>
                     </p>
                   </div>
+                  {esp32Status && (
+                    <span
+                      className="node-pulse-badge"
+                      style={{
+                        fontSize: 10,
+                        padding: '3px 8px',
+                        color: esp32Status.includes('Connected') ? 'var(--green)' : 'var(--red)',
+                        borderColor: esp32Status.includes('Connected') ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)',
+                      }}
+                    >
+                      {esp32Status}
+                    </span>
+                  )}
                 </div>
-                <button
-                  className={`master-chip ${liveBg ? 'on' : 'off'}`}
-                  style={{ minWidth: 70 }}
-                  onClick={() => {
-                    const next = !liveBg
-                    setLiveBg(next)
-                    setToastMsg(next ? '3D Live WebGL Background Enabled' : 'Standard Background Enabled')
-                    setTimeout(() => setToastMsg(''), 2500)
-                  }}
-                >
-                  {liveBg ? 'ACTIVE' : 'OFF'}
-                </button>
-              </div>
-            </div>
 
-            {/* Wi-Fi Connection Manager */}
-            <h4 style={{ margin: '14px 0 8px', fontSize: 13, color: 'var(--muted)' }}>WI-FI CONNECTION MANAGER</h4>
-            <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Wifi size={18} color="var(--accent-light)" />
-                  <div>
-                    <h4 style={{ fontSize: 13 }}>Current Network</h4>
-                    <p style={{ color: 'var(--green)' }}>{wifiStatus}</p>
-                  </div>
-                </div>
-                <span className="node-pulse-badge">
-                  <span className="node-pulse-dot" /> LIVE
-                </span>
-              </div>
-
-              <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-                <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block', marginBottom: 6 }}>
-                  Connect to Another Wi-Fi Network
-                </small>
-                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 10, marginBottom: 10 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <input
                     className="sheet-input"
-                    style={{ marginBottom: 0 }}
-                    value={wifiSsid}
-                    onChange={(e) => setWifiSsid(e.target.value)}
-                    placeholder="Wi-Fi SSID Name"
+                    style={{ marginBottom: 0, flex: '1 1 140px' }}
+                    value={esp32Ip}
+                    onChange={(e) => setEsp32Ip(e.target.value)}
+                    placeholder="e.g. 192.168.1.22"
                   />
-                  <input
-                    className="sheet-input"
-                    style={{ marginBottom: 0 }}
-                    type="password"
-                    value={wifiPassword}
-                    onChange={(e) => setWifiPassword(e.target.value)}
-                    placeholder="Password"
-                  />
-                </div>
-                <button
-                  className="btn-primary"
-                  style={{ width: '100%', padding: '10px 14px' }}
-                  onClick={handleConnectWifi}
-                >
-                  <Wifi size={14} style={{ marginRight: 6 }} /> Connect to Network
-                </button>
-              </div>
-            </div>
-
-            {/* Localhost / Server Host Manager */}
-            <h4 style={{ margin: '20px 0 8px', fontSize: 13, color: 'var(--muted)' }}>SERVER & LOCALHOST HOSTS</h4>
-            <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Globe size={18} color="var(--accent-light)" />
-                  <div>
-                    <h4 style={{ fontSize: 13 }}>Server Target Host</h4>
-                    <p>Connect to local or remote AIOTA servers</p>
-                  </div>
-                </div>
-                {pingLatency && (
-                  <span className="node-pulse-badge" style={{ color: pingLatency.includes('ms') ? 'var(--green)' : 'var(--red)' }}>
-                    {pingLatency}
-                  </span>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  className="sheet-input"
-                  style={{ marginBottom: 0, flex: 1 }}
-                  value={apiHostInput}
-                  onChange={(e) => setApiHostInput(e.target.value)}
-                  placeholder="e.g. http://192.168.1.10:5173"
-                />
-                <button
-                  className="btn-secondary"
-                  style={{ padding: '0 14px', whiteSpace: 'nowrap' }}
-                  onClick={testHostConnection}
-                >
-                  <RefreshCw size={14} style={{ marginRight: 6 }} /> Test Ping
-                </button>
-              </div>
-              {apiHostInput !== DEFAULT_REMOTE_BACKEND && (
-                <div style={{ marginTop: 10 }}>
                   <button
-                    className="master-chip on"
-                    style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8, cursor: 'pointer' }}
-                    onClick={() => {
-                      setApiHostInput(DEFAULT_REMOTE_BACKEND)
-                      localStorage.setItem('aiota-backend-url', DEFAULT_REMOTE_BACKEND)
-                      testHostConnectionTarget(DEFAULT_REMOTE_BACKEND)
-                    }}
+                    className="btn-secondary"
+                    style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
+                    onClick={handleTestEsp32}
+                    disabled={isTestingEsp32}
                   >
-                    Click to switch to active live tunnel ({DEFAULT_REMOTE_BACKEND.replace('https://', '')})
+                    <RefreshCw size={14} style={{ marginRight: 5 }} />
+                    {isTestingEsp32 ? 'Testing…' : 'Test'}
+                  </button>
+                  <button
+                    className="btn-primary"
+                    style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
+                    onClick={handleApplyEsp32Ip}
+                  >
+                    Apply
                   </button>
                 </div>
-              )}
+              </div>
             </div>
 
-            {/* ESP32 Hardware Relays Board Configuration */}
-            <h4 style={{ margin: '20px 0 8px', fontSize: 13, color: 'var(--muted)' }}>
-              PHYSICAL HARDWARE (WAVESHARE ESP32-S3 6CH)
+            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
+              NETWORK & SERVER CONNECTIVITY
             </h4>
-            <div className="room-master-card" style={{ display: 'block', padding: '16px 20px', marginBottom: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: 15 }}>ESP32 Board IP Address</h4>
-                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                    Target IP of your physical board to trigger the 6 relay channels
-                  </p>
-                </div>
-                {esp32Status && (
-                  <span
-                    className="node-pulse-badge"
-                    style={{
-                      color: esp32Status.includes('Connected') ? 'var(--green)' : 'var(--red)',
-                      borderColor: esp32Status.includes('Connected') ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)',
-                    }}
-                  >
-                    {esp32Status}
+            <div className="settings-grid">
+              {/* Wi-Fi Connection Manager */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Wifi size={18} color="var(--accent-light)" />
+                    <div>
+                      <h4 style={{ fontSize: 13 }}>Wi-Fi Connection Manager</h4>
+                      <p style={{ color: 'var(--green)' }}>{wifiStatus}</p>
+                    </div>
+                  </div>
+                  <span className="node-pulse-badge">
+                    <span className="node-pulse-dot" /> LIVE
                   </span>
+                </div>
+
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 8, marginBottom: 8 }}>
+                    <input
+                      className="sheet-input"
+                      style={{ marginBottom: 0 }}
+                      value={wifiSsid}
+                      onChange={(e) => setWifiSsid(e.target.value)}
+                      placeholder="Wi-Fi SSID"
+                    />
+                    <input
+                      className="sheet-input"
+                      style={{ marginBottom: 0 }}
+                      type="password"
+                      value={wifiPassword}
+                      onChange={(e) => setWifiPassword(e.target.value)}
+                      placeholder="Password"
+                    />
+                  </div>
+                  <button
+                    className="btn-primary"
+                    style={{ width: '100%', padding: '9px 14px' }}
+                    onClick={handleConnectWifi}
+                  >
+                    <Wifi size={14} style={{ marginRight: 6 }} /> Connect to Network
+                  </button>
+                </div>
+              </div>
+
+              {/* Localhost / Server Host Manager */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Globe size={18} color="var(--accent-light)" />
+                    <div>
+                      <h4 style={{ fontSize: 13 }}>Server & Tunnel Host</h4>
+                      <p>Local or remote Cloudflare backend URL</p>
+                    </div>
+                  </div>
+                  {pingLatency && (
+                    <span className="node-pulse-badge" style={{ color: pingLatency.includes('ms') ? 'var(--green)' : 'var(--red)' }}>
+                      {pingLatency}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="sheet-input"
+                    style={{ marginBottom: 0, flex: 1 }}
+                    value={apiHostInput}
+                    onChange={(e) => setApiHostInput(e.target.value)}
+                    placeholder="e.g. http://192.168.1.11:5173"
+                  />
+                  <button
+                    className="btn-secondary"
+                    style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
+                    onClick={testHostConnection}
+                  >
+                    <RefreshCw size={14} style={{ marginRight: 6 }} /> Test Ping
+                  </button>
+                </div>
+                {apiHostInput !== DEFAULT_REMOTE_BACKEND && (
+                  <div>
+                    <button
+                      className="master-chip on"
+                      style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8 }}
+                      onClick={() => {
+                        setApiHostInput(DEFAULT_REMOTE_BACKEND)
+                        localStorage.setItem('aiota-backend-url', DEFAULT_REMOTE_BACKEND)
+                        testHostConnectionTarget(DEFAULT_REMOTE_BACKEND)
+                      }}
+                    >
+                      Use Active Live Tunnel
+                    </button>
+                  </div>
                 )}
               </div>
+            </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <input
-                  className="sheet-input"
-                  style={{ marginBottom: 0, flex: '1 1 200px' }}
-                  value={esp32Ip}
-                  onChange={(e) => setEsp32Ip(e.target.value)}
-                  placeholder="e.g. 192.168.1.8"
-                />
-                <button
-                  className="btn-secondary"
-                  style={{ padding: '0 14px', whiteSpace: 'nowrap' }}
-                  onClick={handleTestEsp32}
-                  disabled={isTestingEsp32}
-                >
-                  <RefreshCw size={14} style={{ marginRight: 6 }} />
-                  {isTestingEsp32 ? 'Testing…' : 'Test Board'}
-                </button>
-                <button
-                  className="btn-primary"
-                  style={{ padding: '0 16px', whiteSpace: 'nowrap' }}
-                  onClick={handleApplyEsp32Ip}
-                >
-                  Apply to All Relays
-                </button>
-              </div>
+            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
+              SENSORS & CALIBRATION
+            </h4>
+            <div className="settings-grid">
+              {/* Sensor Calibration & Accuracy Tuning */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                <div>
+                  <h4 style={{ margin: 0 }}>Temperature & Humidity Calibration</h4>
+                  <p style={{ margin: '3px 0 0' }}>Compensate for PCB heat or sensor variation</p>
+                </div>
 
-              <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  Active ESP32 on Wi-Fi: <strong style={{ color: 'var(--fg)' }}>{devices[0]?.ip_address || '192.168.1.8'}</strong>
-                </span>
-                {esp32Ip !== (devices[0]?.ip_address || '192.168.1.8') && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <small style={{ color: 'var(--muted)', fontSize: 10, fontWeight: 700 }}>Temp Offset</small>
+                      <b style={{ color: 'var(--orange)', fontSize: 11 }}>{tempOffset > 0 ? `+${tempOffset}` : tempOffset}°C</b>
+                    </div>
+                    <input
+                      type="range"
+                      min="-6.0"
+                      max="6.0"
+                      step="0.5"
+                      value={tempOffset}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value)
+                        setTempOffset(v)
+                        localStorage.setItem('aiota-temp-offset', String(v))
+                      }}
+                      style={{ width: '100%', accentColor: 'var(--orange)' }}
+                    />
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <small style={{ color: 'var(--muted)', fontSize: 10, fontWeight: 700 }}>Humidity Offset</small>
+                      <b style={{ color: 'var(--cyan)', fontSize: 11 }}>{humOffset > 0 ? `+${humOffset}` : humOffset}%</b>
+                    </div>
+                    <input
+                      type="range"
+                      min="-25"
+                      max="25"
+                      step="1"
+                      value={humOffset}
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value, 10)
+                        setHumOffset(v)
+                        localStorage.setItem('aiota-hum-offset', String(v))
+                      }}
+                      style={{ width: '100%', accentColor: 'var(--cyan)' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
-                    className="master-chip on"
-                    style={{ fontSize: 10, padding: '3px 10px', height: 'auto', borderRadius: 8 }}
+                    className="btn-secondary"
+                    style={{ fontSize: 11, padding: '6px 12px' }}
                     onClick={() => {
-                      const ip = devices[0]?.ip_address || '192.168.1.8'
-                      setEsp32Ip(ip)
-                      localStorage.setItem('aiota-esp32-ip', ip)
-                      setToastMsg(`Set to live board IP ${ip}`)
+                      setTempOffset(-1.5)
+                      setHumOffset(0)
+                      localStorage.setItem('aiota-temp-offset', '-1.5')
+                      localStorage.setItem('aiota-hum-offset', '0')
+                      setToastMsg('Reset sensor calibration to default (-1.5°C PCB offset)')
                     }}
                   >
-                    Click to use {devices[0]?.ip_address || '192.168.1.8'}
+                    Reset Calibration
                   </button>
-                )}
-              </div>
-            </div>
-
-            {/* Sensor Calibration & Accuracy Tuning */}
-            <h4 style={{ margin: '20px 0 8px', fontSize: 13, color: 'var(--muted)' }}>SENSOR ACCURACY & CALIBRATION</h4>
-            <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 14 }}>
-              <div>
-                <h4 style={{ margin: 0 }}>Temperature & Humidity Calibration</h4>
-                <p style={{ margin: '4px 0 0' }}>Fine-tune readings to compensate for ESP32 PCB heat or sensor variation</p>
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <small style={{ color: 'var(--muted)', fontSize: 11, fontWeight: 700 }}>
-                      Temperature Offset
-                    </small>
-                    <b style={{ color: 'var(--orange)', fontSize: 12 }}>
-                      {tempOffset > 0 ? `+${tempOffset}` : tempOffset}°C (Live: {displayTemp}°C)
-                    </b>
+              {/* PIR Motion Sensor Wiring & Mode */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <h4 style={{ margin: 0, fontSize: 14 }}>PIR Motion Sensor (GPIO 4)</h4>
+                    <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
+                      Header H1 Pin 15 · Signal Logic Mode
+                    </p>
                   </div>
-                  <input
-                    type="range"
-                    min="-6.0"
-                    max="6.0"
-                    step="0.5"
-                    value={tempOffset}
-                    onChange={(e) => {
-                      const v = parseFloat(e.target.value)
-                      setTempOffset(v)
-                      localStorage.setItem('aiota-temp-offset', String(v))
+                  <button
+                    className={`master-chip ${pirInverted ? 'on' : ''}`}
+                    style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8 }}
+                    onClick={() => {
+                      const nv = !pirInverted
+                      setPirInverted(nv)
+                      localStorage.setItem('aiota-pir-inverted', String(nv))
+                      setToastMsg(`PIR logic set to ${nv ? 'Active-LOW (Inverted)' : 'Active-HIGH (Standard)'}`)
                     }}
-                    style={{ width: '100%', accentColor: 'var(--orange)' }}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
-                    <span>-6°C</span>
-                    <span>Neutral (0°C)</span>
-                    <span>+6°C</span>
-                  </div>
+                  >
+                    {pirInverted ? '⚡ Active-LOW (Inverted)' : '⚡ Active-HIGH (Standard)'}
+                  </button>
                 </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <small style={{ color: 'var(--muted)', fontSize: 11, fontWeight: 700 }}>
-                      Humidity Offset
-                    </small>
-                    <b style={{ color: 'var(--cyan)', fontSize: 12 }}>
-                      {humOffset > 0 ? `+${humOffset}` : humOffset}% (Live: {displayHum}%)
-                    </b>
-                  </div>
-                  <input
-                    type="range"
-                    min="-25"
-                    max="25"
-                    step="1"
-                    value={humOffset}
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value, 10)
-                      setHumOffset(v)
-                      localStorage.setItem('aiota-hum-offset', String(v))
-                    }}
-                    style={{ width: '100%', accentColor: 'var(--cyan)' }}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
-                    <span>-25%</span>
-                    <span>Neutral (0%)</span>
-                    <span>+25%</span>
-                  </div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', background: 'var(--panel)', padding: '8px 10px', borderRadius: 8, lineHeight: 1.45 }}>
+                  <b>Wiring:</b> VCC ➔ Pin 1 (5V) · GND ➔ Pin 3 (GND) · OUT ➔ <b>Pin 15 (GPIO 4)</b>. Avoid Pin 4 (3.3V rail).
                 </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 4 }}>
-                <button
-                  className="btn-secondary"
-                  style={{ fontSize: 11, padding: '4px 14px' }}
-                  onClick={() => {
-                    setTempOffset(-1.5)
-                    setHumOffset(0)
-                    localStorage.setItem('aiota-temp-offset', '-1.5')
-                    localStorage.setItem('aiota-hum-offset', '0')
-                    setToastMsg('Reset sensor calibration to default (-1.5°C PCB offset)')
-                  }}
-                >
-                  Reset to Default (-1.5°C)
-                </button>
-              </div>
-            </div>
-
-            {/* PIR Motion Sensor Wiring & Mode */}
-            <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12, marginTop: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: 14 }}>PIR Motion Sensor (GPIO 4 · Header H1 Pin 15)</h4>
-                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                    Wiring: VCC ➔ Pin 1 (5V) · GND ➔ Pin 3 (GND) · Signal OUT ➔ <b>Pin 15 (GPIO 4)</b>
-                  </p>
-                </div>
-                <button
-                  className={`master-chip ${pirInverted ? 'on' : ''}`}
-                  style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8, cursor: 'pointer' }}
-                  onClick={() => {
-                    const nv = !pirInverted
-                    setPirInverted(nv)
-                    localStorage.setItem('aiota-pir-inverted', String(nv))
-                    setToastMsg(`PIR logic set to ${nv ? 'Active-LOW (Inverted)' : 'Active-HIGH (Standard)'}`)
-                  }}
-                >
-                  {pirInverted ? '⚡ Invert Mode ON (Active-LOW)' : '⚡ Standard Mode (Active-HIGH)'}
-                </button>
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', background: 'var(--panel)', padding: '8px 12px', borderRadius: 8, lineHeight: 1.5 }}>
-                ⚠️ <b>Crucial Wiring Note:</b> On the Waveshare 40-pin header, <b>GPIO 4 is physical Pin 15</b>. Physical Pin 4 is tied directly to the 3.3V power rail — plugging your signal into Pin 4 forces the line to permanent 3.3V DC (showing Occupied even when unplugged)!
               </div>
             </div>
 
             {/* Hardware Nodes */}
-            <h4 style={{ margin: '20px 0 8px', fontSize: 13, color: 'var(--muted)' }}>ESP32-S3 NODES</h4>
-            <div style={{ display: 'grid', gap: 8 }}>
+            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>ESP32-S3 NODES</h4>
+            <div className="nodes-grid">
               {(nodes.length
                 ? nodes
                 : rooms.map((r, i) => ({
@@ -1370,7 +1404,7 @@ export default function App() {
                   name: `ESP32 Node · ${r.name}`,
                   room_name: r.name,
                   online: true,
-                  ip_address: esp32Ip || '192.168.1.32',
+                  ip_address: esp32Ip || '192.168.1.22',
                   relay_count: r.devices.length,
                   active_relays: r.devices.filter((d) => d.is_on).length,
                   temperature: 24.8 + i * 0.4,
@@ -1397,7 +1431,7 @@ export default function App() {
               ))}
             </div>
 
-            <div style={{ marginTop: 24 }}>
+            <div style={{ marginTop: 18 }}>
               <button className="btn-secondary" style={{ width: '100%' }} onClick={() => openAddDevice()}>
                 + Register New Appliance
               </button>
