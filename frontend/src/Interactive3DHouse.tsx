@@ -36,6 +36,50 @@ interface RoomMeshHandles {
   pointLight: THREE.PointLight
 }
 
+function createWoodPlankTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#dec9aa'
+  ctx.fillRect(0, 0, 512, 512)
+  const plankH = 32
+  for (let y = 0; y < 512; y += plankH) {
+    const shade = (y / plankH) % 3 === 0 ? '#d8c09e' : (y / plankH) % 2 === 0 ? '#e3cfb2' : '#d2b895'
+    ctx.fillStyle = shade
+    ctx.fillRect(0, y, 512, plankH - 1)
+    ctx.fillStyle = 'rgba(130, 96, 58, 0.22)'
+    ctx.fillRect(0, y + plankH - 1, 512, 1)
+    const splitX = ((y * 7) % 380) + 64
+    ctx.fillRect(splitX, y, 1, plankH)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(3, 3)
+  return tex
+}
+
+function createTileTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#e5e9ef'
+  ctx.fillRect(0, 0, 256, 256)
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'
+  ctx.lineWidth = 2
+  for (let i = 0; i <= 256; i += 64) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(2, 2)
+  return tex
+}
+
 export function Interactive3DHouse({
   theme,
   rooms,
@@ -112,13 +156,14 @@ export function Interactive3DHouse({
 
     const isDark = theme === 'dark'
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(isDark ? 0x0b1220 : 0xeef2f6)
+    scene.background = new THREE.Color(isDark ? 0x0b1220 : 0xf1f5f9)
 
     const width = Math.max(280, container.clientWidth)
-    const height = Math.max(220, container.clientHeight)
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80)
-    camera.position.set(0, 9.6, 17.4)
-    camera.lookAt(0, 1.0, 0)
+    const height = Math.max(240, container.clientHeight)
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 90)
+    // High-angle architectural floorplan perspective matching reference render
+    camera.position.set(0, 12.6, 13.8)
+    camera.lookAt(0, 0.4, 0.2)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     renderer.setSize(width, height)
@@ -128,159 +173,326 @@ export function Interactive3DHouse({
     container.appendChild(renderer.domElement)
 
     // Lighting
-    scene.add(new THREE.AmbientLight(isDark ? 0x94a3b8 : 0xffffff, isDark ? 1.45 : 1.75))
-    const dirLight = new THREE.DirectionalLight(isDark ? 0xbfdbfe : 0xfffbeb, 1.8)
-    dirLight.position.set(8, 14, 10)
-    dirLight.castShadow = true
-    scene.add(dirLight)
+    scene.add(new THREE.AmbientLight(0xffffff, isDark ? 1.15 : 1.55))
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.5)
+    sunLight.position.set(8, 18, 11)
+    sunLight.castShadow = true
+    sunLight.shadow.mapSize.set(1024, 1024)
+    scene.add(sunLight)
 
-    // House Group (rotatable smoothly)
     const houseGroup = new THREE.Group()
     scene.add(houseGroup)
 
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x1e293b : 0xf1f5f9,
-      roughness: 0.48,
-      metalness: 0.1,
-    })
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x334155 : 0xcbd5e1,
-      roughness: 0.6,
-    })
-    const roofFrameMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x475569 : 0x64748b,
-      roughness: 0.35,
-      metalness: 0.5,
-    })
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.18,
-      roughness: 0.1,
+    // Materials matching architectural cutaway floor plan
+    const woodTex = createWoodPlankTexture()
+    const tileTex = createTileTexture()
+
+    const woodFloorMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.55 })
+    const tileFloorMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.4 })
+    const concretePatioMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 })
+    const wallBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 })
+    const wallCapMat = new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.45 })
+    const oakDeskMat = new THREE.MeshStandardMaterial({ color: 0xe6d3b5, roughness: 0.42 })
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+    const woodDoorMat = new THREE.MeshStandardMaterial({ color: 0x6b2f24, roughness: 0.5 })
+    const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+    const laptopMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.3 })
+    const screenGlowMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd })
+    const plantGreenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 })
+    const potMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
+    const acBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 })
+    const fanMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 })
+
+    // Helper: Cutaway wall segment (light plaster sides + crisp charcoal top cap)
+    const addCutWall = (x: number, z: number, w: number, d: number, h = 2.05) => {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallBodyMat)
+      body.position.set(x, h / 2, z)
+      body.castShadow = true
+      body.receiveShadow = true
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.07, d + 0.01), wallCapMat)
+      cap.position.set(x, h + 0.035, z)
+      houseGroup.add(body, cap)
+    }
+
+    // Helper: Black ergonomic rolling office chair
+    const addOfficeChair = (x: number, z: number, rotY = 0) => {
+      const g = new THREE.Group()
+      g.position.set(x, 0, z)
+      g.rotation.y = rotY
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.46), chairMat)
+      seat.position.y = 0.42
+      seat.castShadow = true
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.09), chairMat)
+      back.position.set(0, 0.68, -0.21)
+      back.castShadow = true
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 0.38, 8), chairMat)
+      base.position.y = 0.2
+      g.add(seat, back, base)
+      houseGroup.add(g)
+    }
+
+    // Helper: Laptop prop on desk
+    const addLaptop = (x: number, y: number, z: number, rotY = 0) => {
+      const g = new THREE.Group()
+      g.position.set(x, y, z)
+      g.rotation.y = rotY
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.025, 0.26), laptopMat)
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.02), screenGlowMat)
+      lid.position.set(0, 0.12, -0.12)
+      lid.rotation.x = -0.22
+      g.add(base, lid)
+      houseGroup.add(g)
+    }
+
+    // Helper: Potted office plant
+    const addPlant = (x: number, z: number) => {
+      const g = new THREE.Group()
+      g.position.set(x, 0, z)
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.28, 12), potMat)
+      pot.position.y = 0.14
+      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), plantGreenMat)
+      foliage.position.y = 0.42
+      foliage.castShadow = true
+      g.add(pot, foliage)
+      houseGroup.add(g)
+    }
+
+    // =========================================================================
+    // BASE FLOORPLATE & ZONES (15.6 x 9.6 layout matching reference floorplan)
+    // =========================================================================
+    const mainWoodFloor = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.18, 9.2), woodFloorMat)
+    mainWoodFloor.position.set(0, -0.09, 0)
+    mainWoodFloor.receiveShadow = true
+    houseGroup.add(mainWoodFloor)
+
+    // Top-left Pantry / Kitchenette tile bay (part of Room 1)
+    const pantryTile = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.04, 2.7), tileFloorMat)
+    pantryTile.position.set(-5.1, 0.02, -3.1)
+    pantryTile.receiveShadow = true
+    houseGroup.add(pantryTile)
+
+    // Bottom-left Blue Lounge Mat + Beanbags
+    const blueLoungeMat = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.03, 1.35),
+      new THREE.MeshStandardMaterial({ color: 0x4b648a, roughness: 0.85 })
+    )
+    blueLoungeMat.position.set(-5.1, 0.015, 3.65)
+    houseGroup.add(blueLoungeMat)
+
+    const blueBeanbag = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 })
+    )
+    blueBeanbag.scale.set(1.1, 0.75, 1.1)
+    blueBeanbag.position.set(-6.45, 0.28, 3.65)
+    const yellowBeanbag = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.75 })
+    )
+    yellowBeanbag.scale.set(1.1, 0.75, 1.1)
+    yellowBeanbag.position.set(-5.55, 0.28, 3.65)
+    houseGroup.add(blueBeanbag, yellowBeanbag)
+
+    // Top-right Stairwell + Restroom tile bay (part of Room 3)
+    const stairsFloor = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.04, 2.7), tileFloorMat)
+    stairsFloor.position.set(5.1, 0.02, -3.1)
+    const bathTile = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 1.9), tileFloorMat)
+    bathTile.position.set(5.9, 0.02, -0.75)
+    houseGroup.add(stairsFloor, bathTile)
+
+    // Bottom-center Front Outdoor Patio Terrace + Lounge Sofa + 2 Chairs
+    const frontPatio = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 2.1), concretePatioMat)
+    frontPatio.position.set(-0.3, -0.07, 5.45)
+    frontPatio.receiveShadow = true
+    houseGroup.add(frontPatio)
+
+    const sofaMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
+    const patioSofaSeat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.28, 0.72), sofaMat)
+    patioSofaSeat.position.set(-0.2, 0.16, 5.08)
+    const patioSofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 0.14), sofaMat)
+    patioSofaBack.position.set(-0.2, 0.36, 4.78)
+    houseGroup.add(patioSofaSeat, patioSofaBack)
+
+    ;[
+      [-2.05, 5.4, 0.4],
+      [1.55, 5.4, -0.5],
+    ].forEach(([ax, az, rot]) => {
+      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.34, 0.65), oakDeskMat)
+      chair.position.set(ax, 0.18, az)
+      chair.rotation.y = rot
+      houseGroup.add(chair)
     })
 
-    // Base Foundation & Patio
-    const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.32, 8.2), floorMat)
-    baseMesh.position.set(0, -0.16, 0)
-    baseMesh.receiveShadow = true
-    houseGroup.add(baseMesh)
+    // =========================================================================
+    // EXTERIOR & INTERIOR CUTAWAY WALLS (Charcoal Cap + Crisp White Side)
+    // =========================================================================
+    // Back Perimeter Wall
+    addCutWall(0, -4.55, 15.4, 0.28)
+    // Left Perimeter Wall (with recessed window opening visual)
+    addCutWall(-7.55, -2.6, 0.28, 3.9)
+    addCutWall(-7.55, 2.6, 0.28, 3.9)
+    const leftWin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.3, 2.2), whiteTrimMat)
+    leftWin.position.set(-7.55, 1.0, 0.05)
+    houseGroup.add(leftWin)
 
-    // Back Low Wall + Panoramic Glass Upper Wall (keeps 360° view transparent from behind)
-    const backWaistWall = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.25, 0.22), wallMat)
-    backWaistWall.position.set(0, 0.625, -3.95)
-    backWaistWall.receiveShadow = true
-    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(16.2, 2.35, 0.1), glassMat)
-    backGlass.position.set(0, 2.42, -3.95)
-    houseGroup.add(backWaistWall, backGlass)
+    // Right Perimeter Wall + Exterior Window
+    addCutWall(7.55, -2.5, 0.28, 4.1)
+    addCutWall(7.55, 2.4, 0.28, 4.4)
+    const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.3, 1.8), whiteTrimMat)
+    rightWin.position.set(7.55, 1.0, 0.1)
+    houseGroup.add(rightWin)
 
-    // Roof Gable Beams
-    const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.2, 0.24), roofFrameMat)
-    ridgeBeam.position.set(0, 5.15, -0.1)
-    houseGroup.add(ridgeBeam)
+    // Front Perimeter Walls + Front Window & Patio Opening
+    addCutWall(-5.2, 4.55, 4.9, 0.28)
+    addCutWall(5.1, 4.55, 5.1, 0.28)
+    const frontCenterWin = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.25, 0.3), whiteTrimMat)
+    frontCenterWin.position.set(-0.2, 0.9, 4.55)
+    const frontRightWin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, 0.3), whiteTrimMat)
+    frontRightWin.position.set(5.2, 0.9, 4.55)
+    houseGroup.add(frontCenterWin, frontRightWin)
 
-    ;[-8.05, -2.68, 2.68, 8.05].forEach((rx) => {
-      const frontRafter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 4.45), roofFrameMat)
-      frontRafter.position.set(rx, 4.38, 1.9)
-      frontRafter.rotation.x = 0.36
-      const backRafter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 4.45), roofFrameMat)
-      backRafter.position.set(rx, 4.38, -2.05)
-      backRafter.rotation.x = -0.36
-      houseGroup.add(frontRafter, backRafter)
+    // Interior Divider: Pantry bottom wall & Right Wing vertical wall (with open doorways)
+    addCutWall(-5.1, -1.68, 4.4, 0.22)
+    addCutWall(-2.85, -3.1, 0.22, 2.8)
+    // Right Wing vertical divider (Hall <-> Executive/Stairs)
+    addCutWall(2.65, -3.2, 0.24, 2.7)
+    addCutWall(2.65, 2.6, 0.24, 3.9)
+    // Executive room divider + Restroom divider
+    addCutWall(5.1, -1.7, 4.7, 0.22)
+    addCutWall(5.9, 0.25, 3.1, 0.22)
+
+    // Angled Wood Doors (matching reference open doors)
+    ;[
+      [-2.85, -2.5, -0.55],
+      [2.65, -1.25, 0.65],
+      [2.65, 0.55, 0.45],
+      [4.7, -0.55, 0.9],
+    ].forEach(([dx, dz, rot]) => {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.95), woodDoorMat)
+      door.position.set(dx, 0.92, dz)
+      door.rotation.y = rot
+      houseGroup.add(door)
     })
 
-    // Glass Interior Dividers separating 3 rooms
-    ;[-2.68, 2.68].forEach((px) => {
-      const divider = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.55, 7.6), glassMat)
-      divider.position.set(px, 1.78, -0.1)
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.65, 0.14), roofFrameMat)
-      pillar.position.set(px, 1.82, 3.7)
-      houseGroup.add(divider, pillar)
-    })
+    // =========================================================================
+    // FURNITURE & ARCHITECTURE PER 3 CLICKABLE ROOM ZONES
+    // =========================================================================
+    // ZONE 1 (LEFT WING): Kitchenette Counter + Long 6-Seat Workstation + Plants
+    const pantryCounter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.72, 0.65), chairMat)
+    pantryCounter.position.set(-5.1, 0.36, -4.05)
+    const fridge = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.55, 0.75), whiteTrimMat)
+    fridge.position.set(-6.95, 0.78, -3.95)
+    houseGroup.add(pantryCounter, fridge)
 
+    const leftTable = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.09, 1.45), oakDeskMat)
+    leftTable.position.set(-5.15, 0.72, 0.75)
+    leftTable.castShadow = true
+    houseGroup.add(leftTable)
+    ;[-6.4, -5.15, -3.9].forEach((cx) => {
+      addOfficeChair(cx, -0.25, 0)
+      addOfficeChair(cx, 1.75, Math.PI)
+    })
+    addLaptop(-6.1, 0.78, 0.55, 0.25)
+    addLaptop(-5.15, 0.78, 1.05, Math.PI - 0.15)
+    addLaptop(-4.0, 0.78, 0.6, -0.3)
+    addPlant(-7.0, -1.2)
+    addPlant(-3.4, -1.1)
+
+    // ZONE 2 (CENTER WING): Conference / Collaboration Hub (Upper Meeting Table + Lower Desk)
+    const centerMeetingTable = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.09, 3.15), oakDeskMat)
+    centerMeetingTable.position.set(-0.2, 0.72, -2.35)
+    centerMeetingTable.castShadow = true
+    houseGroup.add(centerMeetingTable)
+    ;[-3.1, -1.75].forEach((cz) => {
+      addOfficeChair(-1.28, cz, Math.PI / 2)
+      addOfficeChair(0.88, cz, -Math.PI / 2)
+    })
+    addLaptop(-0.4, 0.78, -3.2, 0.3)
+    addLaptop(0.2, 0.78, -2.1, -0.4)
+
+    const centerLowerDesk = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.09, 1.55), oakDeskMat)
+    centerLowerDesk.position.set(-0.2, 0.72, 2.35)
+    centerLowerDesk.castShadow = true
+    houseGroup.add(centerLowerDesk)
+    addOfficeChair(-0.2, 1.2, 0)
+    addOfficeChair(-1.25, 2.45, Math.PI / 2)
+    addOfficeChair(0.85, 2.45, -Math.PI / 2)
+    addLaptop(-0.15, 0.78, 2.45, Math.PI)
+    addPlant(-2.3, -4.0)
+
+    // ZONE 3 (RIGHT WING): Staircase + Sink + Executive/Conference Office
+    for (let st = 0; st < 8; st++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14 + st * 0.12, 1.15), whiteTrimMat)
+      step.position.set(3.8 + st * 0.42, (0.14 + st * 0.12) / 2, -3.7)
+      houseGroup.add(step)
+    }
+    const execDesk = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.09, 1.4), oakDeskMat)
+    execDesk.position.set(5.25, 0.72, 2.45)
+    execDesk.castShadow = true
+    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 0.42), whiteTrimMat)
+    cabinet.position.set(5.55, 0.55, 0.65)
+    const bathSink = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.45), whiteTrimMat)
+    bathSink.position.set(5.9, 0.33, -1.3)
+    houseGroup.add(execDesk, cabinet, bathSink)
+    addOfficeChair(4.2, 2.45, Math.PI / 2)
+    addOfficeChair(6.25, 2.45, -Math.PI / 2)
+    addLaptop(5.25, 0.78, 2.45, -Math.PI / 2)
+    addPlant(4.2, 0.85)
+
+    // =========================================================================
+    // INTERACTIVE ROOM CLICK HITBOXES, 3D LED BULBS, SPINNING FANS & WALL ACS
+    // =========================================================================
     const pickTargets: THREE.Mesh[] = []
     const roomHandles: RoomMeshHandles[] = []
-    const xCenters = [-5.35, 0, 5.35]
-    const accents = [0x6366f1, 0x06b6d4, 0x10b981]
+    const roomConfigs = [
+      { cx: -5.1, cz: 0.1, w: 4.8, d: 8.6, accent: 0x6366f1 }, // Room 1: Left Wing
+      { cx: -0.1, cz: 0.1, w: 4.9, d: 8.6, accent: 0x06b6d4 }, // Room 2: Center Wing
+      { cx: 5.1, cz: 0.1, w: 4.8, d: 8.6, accent: 0x10b981 },  // Room 3: Right Wing
+    ]
 
-    xCenters.forEach((cx, idx) => {
+    roomConfigs.forEach((cfg, idx) => {
       const roomObj = roomsRef.current[idx]
       const rId = roomObj ? roomObj.id : -(idx + 1)
-      const accentHex = accents[idx % accents.length]
 
-      // Invisible-ish / tinted clickable room floor zone
+      // Subtle room highlight pad on floor
       const padMat = new THREE.MeshBasicMaterial({
-        color: accentHex,
+        color: cfg.accent,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.08,
       })
-      const hitPad = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.12, 7.4), padMat)
-      hitPad.position.set(cx, 0.04, 0)
-      hitPad.userData = { roomIndex: idx }
-      houseGroup.add(hitPad)
-      pickTargets.push(hitPad)
+      const floorHighlight = new THREE.Mesh(new THREE.PlaneGeometry(cfg.w, cfg.d), padMat)
+      floorHighlight.rotation.x = -Math.PI / 2
+      floorHighlight.position.set(cfg.cx, 0.03, cfg.cz)
+      floorHighlight.userData = { roomIndex: idx }
+      houseGroup.add(floorHighlight)
+      pickTargets.push(floorHighlight)
 
-      // Overhead clickable invisible hitbox so clicking anywhere in the room works
+      // Full-height invisible raycast hitbox for effortless room clicking from any angle
       const hitBox = new THREE.Mesh(
-        new THREE.BoxGeometry(5.1, 3.4, 7.4),
+        new THREE.BoxGeometry(cfg.w, 3.0, cfg.d),
         new THREE.MeshBasicMaterial({ visible: false })
       )
-      hitBox.position.set(cx, 1.75, 0)
+      hitBox.position.set(cfg.cx, 1.5, cfg.cz)
       hitBox.userData = { roomIndex: idx }
       houseGroup.add(hitBox)
       pickTargets.push(hitBox)
 
-      // Furniture per room (visual identity)
-      const furnMat = new THREE.MeshStandardMaterial({
-        color: isDark ? 0x475569 : 0x94a3b8,
-        roughness: 0.65,
-      })
-      if (idx === 0) {
-        // Table / Desk
-        const tbl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 3.2), furnMat)
-        tbl.position.set(cx, 0.78, 0.2)
-        houseGroup.add(tbl)
-      } else if (idx === 1) {
-        // Lounge / Hall Sofa + Coffee Table
-        const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.55, 1.05), furnMat)
-        sofa.position.set(cx, 0.35, -1.6)
-        const ctable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 0.9), furnMat)
-        ctable.position.set(cx, 0.22, 0.4)
-        houseGroup.add(sofa, ctable)
-      } else {
-        // Workstation Desk
-        const desk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 1.3), furnMat)
-        desk.position.set(cx, 0.78, -1.5)
-        const monitor = new THREE.Mesh(
-          new THREE.BoxGeometry(1.1, 0.65, 0.08),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-        )
-        monitor.position.set(cx, 1.25, -1.8)
-        houseGroup.add(desk, monitor)
-      }
-
-      // 3 Overhead 3D LED Bulbs (Pendant cord + socket + bulb + glow halo)
+      // 3 Hanging 3D LED Bulbs per Room
       const bulbMats: THREE.MeshStandardMaterial[] = []
       const bulbHalos: THREE.Mesh[] = []
-      const bulbPositions = [
-        [cx - 1.45, 3.32, -1.35],
-        [cx + 1.45, 3.32, -1.35],
-        [cx - 1.35, 3.32, 1.45],
+      const bulbCoords = [
+        [cfg.cx - 1.35, 2.75, -1.6],
+        [cfg.cx + 1.25, 2.75, -1.2],
+        [cfg.cx - 0.8, 2.75, 2.1],
       ]
-      bulbPositions.forEach(([bx, by, bz]) => {
-        const bulbGroup = new THREE.Group()
-        bulbGroup.position.set(bx, by, bz)
+      bulbCoords.forEach(([bx, by, bz]) => {
+        const bGroup = new THREE.Group()
+        bGroup.position.set(bx, by, bz)
 
-        const cord = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.025, 0.025, 0.48, 8),
-          roofFrameMat
-        )
-        cord.position.y = 0.24
-
-        const cap = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.085, 0.1, 0.12, 14),
-          roofFrameMat
-        )
-        cap.position.y = 0.04
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 8), fanMetalMat)
+        stem.position.y = 0.18
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 12), fanMetalMat)
+        cap.position.y = 0.02
 
         const bMat = new THREE.MeshStandardMaterial({
           color: 0x64748b,
@@ -288,66 +500,59 @@ export function Interactive3DHouse({
           emissiveIntensity: 0,
           roughness: 0.25,
         })
-        const bulbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), bMat)
-        bulbSphere.position.y = -0.14
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), bMat)
+        sphere.position.y = -0.14
 
         const halo = new THREE.Mesh(
-          new THREE.SphereGeometry(0.38, 16, 12),
-          new THREE.MeshBasicMaterial({
-            color: 0xfef08a,
-            transparent: true,
-            opacity: 0.34,
-          })
+          new THREE.SphereGeometry(0.36, 14, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.36 })
         )
         halo.position.y = -0.14
         halo.visible = false
 
-        bulbGroup.add(cord, cap, bulbSphere, halo)
-        houseGroup.add(bulbGroup)
+        bGroup.add(stem, cap, sphere, halo)
+        houseGroup.add(bGroup)
         bulbMats.push(bMat)
         bulbHalos.push(halo)
       })
 
-      // Ceiling Fan
+      // Spinning Ceiling Fan per Room
       const rotor = new THREE.Group()
-      rotor.position.set(cx + 0.9, 3.35, 0.4)
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.12, 14), roofFrameMat)
+      rotor.position.set(cfg.cx + 0.55, 2.65, 0.45)
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.1, 14), fanMetalMat)
       rotor.add(hub)
       for (let b = 0; b < 4; b++) {
-        const bladeWrap = new THREE.Group()
-        bladeWrap.rotation.y = (b * Math.PI) / 2
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.025, 0.16), roofFrameMat)
-        blade.position.x = 0.48
-        bladeWrap.add(blade)
-        rotor.add(bladeWrap)
+        const bw = new THREE.Group()
+        bw.rotation.y = (b * Math.PI) / 2
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.025, 0.15), fanMetalMat)
+        blade.position.x = 0.44
+        bw.add(blade)
+        rotor.add(bw)
       }
       houseGroup.add(rotor)
 
-      // Back Wall AC Unit
-      const acBody = new THREE.Mesh(
-        new THREE.BoxGeometry(1.45, 0.38, 0.32),
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 })
-      )
-      acBody.position.set(cx, 2.75, -3.68)
+      // Split Wall AC Unit per Room
+      const acBody = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.32, 0.24), acBodyMat)
+      acBody.position.set(cfg.cx, 1.75, -4.32)
       const acLedMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee })
-      const acLed = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.04), acLedMat)
-      acLed.position.set(cx + 0.48, 2.78, -3.5)
+      const acLed = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.03), acLedMat)
+      acLed.position.set(cfg.cx + 0.42, 1.77, -4.18)
       houseGroup.add(acBody, acLed)
 
       const acStreams: THREE.Mesh[] = []
       for (let s = 0; s < 2; s++) {
         const stream = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.0, 0.07),
+          new THREE.PlaneGeometry(0.85, 0.06),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
         )
-        stream.position.set(cx, 2.38 - s * 0.22, -3.25 + s * 0.22)
+        stream.position.set(cfg.cx, 1.45 - s * 0.2, -3.9 + s * 0.2)
         stream.rotation.x = -Math.PI / 3
         houseGroup.add(stream)
         acStreams.push(stream)
       }
 
-      const pLight = new THREE.PointLight(0xfef08a, 1.2, 8)
-      pLight.position.set(cx, 3.0, 0)
+      const pLight = new THREE.PointLight(0xfef08a, 0.35, 9)
+      pLight.position.set(cfg.cx, 2.5, 0)
       houseGroup.add(pLight)
 
       roomHandles.push({
@@ -363,7 +568,7 @@ export function Interactive3DHouse({
       })
     })
 
-    // Raycaster + drag-to-orbit handling
+    // Raycaster + Drag-to-Orbit
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
     const domEl = renderer.domElement
@@ -416,7 +621,7 @@ export function Interactive3DHouse({
     const onResize = () => {
       if (!container) return
       const w = Math.max(280, container.clientWidth)
-      const h = Math.max(220, container.clientHeight)
+      const h = Math.max(240, container.clientHeight)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
@@ -433,7 +638,7 @@ export function Interactive3DHouse({
       elapsed += dt
 
       if (autoRotateRef.current && !isDraggingRef.current) {
-        targetYawRef.current += dt * 0.42
+        targetYawRef.current += dt * 0.38
       }
 
       yawRef.current += (targetYawRef.current - yawRef.current) * 0.1
@@ -452,7 +657,7 @@ export function Interactive3DHouse({
         const hasFansOn = roomDevs.some((d) => d.kind === 'fan' && d.is_on)
         const hasAcOn = roomDevs.some((d) => d.kind === 'ac' && d.is_on)
 
-        rh.padMat.opacity = isSelected ? 0.34 : 0.1
+        rh.padMat.opacity = isSelected ? 0.22 : 0.03
         rh.bulbMats.forEach((bMat, bIdx) => {
           const bulbOn = lightDevs[bIdx] ? lightDevs[bIdx].is_on : hasAnyLightOn
           if (bulbOn) {
@@ -467,18 +672,18 @@ export function Interactive3DHouse({
             if (rh.bulbHalos[bIdx]) rh.bulbHalos[bIdx].visible = false
           }
         })
-        rh.pointLight.intensity = hasAnyLightOn ? 2.6 : isSelected ? 0.55 : 0.18
+        rh.pointLight.intensity = hasAnyLightOn ? 2.5 : isSelected ? 0.45 : 0.15
 
         const fanSpeed = hasFansOn ? 10.5 : 2.2
         rh.fanRotors.forEach((r) => {
           r.rotation.y += dt * fanSpeed
         })
 
-        rh.acLedMat.color.setHex(hasAcOn ? 0x22d3ee : 0x334155)
+        rh.acLedMat.color.setHex(hasAcOn ? 0x22d3ee : 0x475569)
         rh.acStreams.forEach((st, sIdx) => {
           st.visible = hasAcOn
           if (hasAcOn) {
-            st.position.y = 2.38 - ((elapsed * 0.9 + sIdx * 0.35) % 0.7)
+            st.position.y = 1.45 - ((elapsed * 0.9 + sIdx * 0.35) % 0.65)
           }
         })
       })
@@ -493,6 +698,8 @@ export function Interactive3DHouse({
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('resize', onResize)
+      woodTex.dispose()
+      tileTex.dispose()
       renderer.dispose()
       if (domEl.parentNode === container) {
         container.removeChild(domEl)
@@ -500,7 +707,7 @@ export function Interactive3DHouse({
     }
   }, [theme, expanded])
 
-  // Per-room sensor calibration offsets for distinct real-feel readings across the 3 rooms
+  // Per-room sensor calibration offsets
   const roomNode = nodes.find((n) => n.room_name?.toLowerCase() === activeRoom.name.toLowerCase())
   const roomTemp = roomNode?.temperature != null
     ? Number(roomNode.temperature.toFixed(1))
@@ -521,7 +728,7 @@ export function Interactive3DHouse({
           <div>
             <h3 style={{ margin: 0, fontSize: 14 }}>Interactive 3D Smart House</h3>
             <small style={{ color: 'var(--muted)', fontSize: 11 }}>
-              Click any of the 3 rooms in 3D (or drag to rotate) to inspect sensors & control appliances
+              Click any of the 3 rooms in 3D to switch LED bulbs, inspect sensors & control appliances
             </small>
           </div>
         </div>
@@ -555,7 +762,7 @@ export function Interactive3DHouse({
 
       {expanded && (
         <div className="house3d-body">
-          {/* Interactive 3D Canvas + Clickable Room Labels */}
+          {/* Interactive 3D Floorplan Canvas + Clickable Room Labels */}
           <div className="house3d-stage">
             <div ref={mountRef} className="house3d-canvas" />
             <div className="house3d-room-overlay">
