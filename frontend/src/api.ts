@@ -1,6 +1,6 @@
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse } from './types'
 
-export const DEFAULT_REMOTE_BACKEND = 'https://aquatic-broadcast-optimize-parliamentary.trycloudflare.com'
+export const DEFAULT_REMOTE_BACKEND = 'https://administrators-bind-anderson-messaging.trycloudflare.com'
 
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
