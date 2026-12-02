@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  AirVent, BarChart3, Bell, Bot, Box, Check, ChevronRight, CircleHelp, Cpu, DoorOpen, Edit2, Fan, Home,
-  Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power,
-  Search, Settings, ShieldCheck, Sparkles, Sun,
+  AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
+  Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
+  Search, Settings, ShieldCheck, Sun, Thermometer,
   Trash2, Unlock, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
@@ -12,7 +12,6 @@ import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
 import { AnalyticsView } from './AnalyticsView'
 import { DeviceTimersCard, type DeviceTimerItem } from './DeviceTimersCard'
-import { AionestKpiRow, AionestRightColumn, AionestBottomBento } from './AionestOverviewWidgets'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'analytics' | 'settings'
@@ -47,9 +46,6 @@ export default function App() {
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const assistantRef = useRef<GoogleAssistantHandle | null>(null)
-  const house3dSectionRef = useRef<HTMLDivElement | null>(null)
-  const roomsSectionRef = useRef<HTMLDivElement | null>(null)
-  const [sidebarView, setSidebarView] = useState<string>('overview')
 
   // Smart Notifications & Alerts
   const [showNotifications, setShowNotifications] = useState(false)
@@ -447,47 +443,6 @@ export default function App() {
     }
   }
 
-  // 2c. Toggle specific kind (Light / Fan / AC) across a room
-  async function handleToggleKindInRoom(roomId: number, kind: 'light' | 'fan' | 'ac') {
-    const matches = devices.filter((d) => {
-      if (d.room_id !== roomId) return false
-      if (kind === 'light') return d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
-      if (kind === 'ac') return d.kind === 'ac' || d.name.trim().toUpperCase() === 'AC'
-      return d.kind === kind
-    })
-    if (matches.length === 0) return
-    const nextState = !matches.some((d) => d.is_on)
-    const ids = new Set(matches.map((d) => d.id))
-    setDevices((prev) => prev.map((d) => (ids.has(d.id) ? { ...d, is_on: nextState } : d)))
-
-    const seen = new Set<string>()
-    for (const dev of matches) {
-      const key = `${dev.node_id}:${dev.room_id}:${dev.channel}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      api.toggle(dev.id, nextState).catch(() => { })
-    }
-  }
-
-  // 2d. Run quick assistant prompt from Dashboard card
-  async function handleRunAssistantPrompt(text: string) {
-    try {
-      const res = await api.assistantCommand(text, selectedRoomId)
-      if (res.navigate_tab) {
-        setTab(res.navigate_tab)
-        setSidebarView(res.navigate_tab === 'analytics' ? 'energy' : res.navigate_tab)
-      }
-      if (res.select_room_id) setSelectedRoomId(res.select_room_id)
-      setToastMsg(res.reply)
-      setTimeout(() => setToastMsg(''), 3500)
-      if (res.executed && res.executed.length > 0) {
-        await refresh()
-      }
-    } catch {
-      setError('Assistant unavailable right now')
-    }
-  }
-
   // 3. Scene Apply (Instant update)
   async function handleApplyScene(sceneId: number) {
     const scn = scenes.find((s) => s.id === sceneId)
@@ -792,112 +747,6 @@ export default function App() {
 
   return (
     <div className="mobile-app">
-      <div className="aionest-layout">
-        {/* Desktop Sidebar matching AIONEST Reference */}
-        <aside className="aionest-sidebar">
-          <div>
-            <div className="aionest-brand-block">
-              <div className="aionest-brand-icon">
-                <Home size={20} />
-              </div>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: 0.6 }}>AIONEST</div>
-                <div style={{ fontSize: 10, color: 'var(--muted)' }}>AIOTA Smart Home</div>
-              </div>
-            </div>
-
-            <nav className="aionest-nav-list">
-              <button
-                className={`aionest-nav-item ${tab === 'home' && sidebarView === 'overview' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('overview')
-                  handleSelectTab('home')
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
-                }}
-              >
-                <Home size={16} /> <span>Overview</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'home' && sidebarView === '3d' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('3d')
-                  handleSelectTab('home')
-                  setTimeout(() => house3dSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
-                }}
-              >
-                <Box size={16} /> <span>3D Home</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'home' && sidebarView === 'rooms' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('rooms')
-                  handleSelectTab('home')
-                  setTimeout(() => roomsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
-                }}
-              >
-                <DoorOpen size={16} /> <span>Rooms</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${assistantOpen ? 'active' : ''}`}
-                onClick={() => assistantRef.current?.openAndListen()}
-              >
-                <Sparkles size={16} /> <span>AI Assistant</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'analytics' && sidebarView === 'energy' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('energy')
-                  handleSelectTab('analytics')
-                }}
-              >
-                <Zap size={16} /> <span>Energy Monitoring</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'analytics' && sidebarView === 'sensors' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('sensors')
-                  handleSelectTab('analytics')
-                }}
-              >
-                <ActivityIcon size={16} /> <span>Sensor Analytics</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'automation' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('automation')
-                  handleSelectTab('automation')
-                }}
-              >
-                <Bot size={16} /> <span>Automation</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'settings' && sidebarView === 'devices' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('devices')
-                  handleSelectTab('settings')
-                }}
-              >
-                <Cpu size={16} /> <span>Device Management</span>
-              </button>
-              <button
-                className={`aionest-nav-item ${tab === 'settings' && sidebarView === 'settings' ? 'active' : ''}`}
-                onClick={() => {
-                  setSidebarView('settings')
-                  handleSelectTab('settings')
-                }}
-              >
-                <Settings size={16} /> <span>Settings</span>
-              </button>
-            </nav>
-          </div>
-
-          <div className="aionest-sidebar-footer">
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f8fafc' }}>Smart Living</div>
-            <div style={{ fontSize: 11, color: '#38bdf8' }}>Smarter Tomorrow</div>
-          </div>
-        </aside>
-
-        <div className="aionest-main-pane">
       {/* Top Header */}
       <header className="mobile-header">
         <div className="header-inner">
@@ -972,7 +821,7 @@ export default function App() {
             </div>
             <div className="node-pulse-badge">
               <span className="node-pulse-dot" />
-              <span>System Online · {onlineNodes || 3} Nodes</span>
+              <span>{onlineNodes || 3} Nodes Live</span>
             </div>
           </div>
         </div>
@@ -997,71 +846,62 @@ export default function App() {
           </div>
         )}
 
-        {/* 1. HOME TAB (AIONEST Overview Bento) */}
+        {/* 1. HOME TAB */}
         {tab === 'home' && (
           <>
-            {/* 1. Top 4 Glowing KPI Cards with Sparklines */}
-            <AionestKpiRow
+            {/* 1. Live Environment Overview Strip */}
+            <div className="env-strip">
+              <div className="env-pill temp">
+                <Thermometer size={18} />
+                <div className="env-pill-info">
+                  <small>Temp</small>
+                  <b>{displayTemp}°C</b>
+                </div>
+              </div>
+              <div className="env-pill hum">
+                <ActivityIcon size={18} />
+                <div className="env-pill-info">
+                  <small>Humidity</small>
+                  <b>{displayHum}%</b>
+                </div>
+              </div>
+              <div className="env-pill air">
+                <Radio size={18} />
+                <div className="env-pill-info">
+                  <small>Air Quality</small>
+                  <b>{latest?.air_quality != null ? `${latest.air_quality.toFixed(0)} AQI` : '32 AQI'}</b>
+                </div>
+              </div>
+              <div className="env-pill power">
+                <Zap size={18} />
+                <div className="env-pill-info">
+                  <small>Power Draw</small>
+                  <b>{liveWatts} W</b>
+                </div>
+              </div>
+            </div>
+
+            {/* 1b. Interactive 3-Room 3D House (Click Room to Control & View Sensors) */}
+            <Interactive3DHouse
+              theme={theme}
+              rooms={rooms}
+              devices={devices}
+              nodes={nodes}
+              telemetry={telemetry}
+              selectedRoomId={selectedRoomId}
+              onSelectRoom={setSelectedRoomId}
+              onRoomLightFocus={handleRoomLightFocus}
+              onToggleDevice={toggle}
+              onToggleRoom={handleToggleRoom}
               displayTemp={displayTemp}
               displayHum={displayHum}
               displayAqi={displayAqi}
-              todayKwh={todayKwh}
-              liveWatts={liveWatts}
+              isOccupied={isOccupied}
+              wattageMap={WATTAGE}
             />
 
-            {/* 2. Center Interactive 3D Smart House + Right Energy/Sensor Stack */}
-            <div className="aionest-hero-grid" ref={house3dSectionRef}>
-              <Interactive3DHouse
-                theme={theme}
-                rooms={rooms}
-                devices={devices}
-                nodes={nodes}
-                telemetry={telemetry}
-                selectedRoomId={selectedRoomId}
-                onSelectRoom={setSelectedRoomId}
-                onRoomLightFocus={handleRoomLightFocus}
-                onToggleDevice={toggle}
-                onToggleRoom={handleToggleRoom}
-                displayTemp={displayTemp}
-                displayHum={displayHum}
-                displayAqi={displayAqi}
-                isOccupied={isOccupied}
-                wattageMap={WATTAGE}
-              />
-
-              <AionestRightColumn
-                todayKwh={todayKwh}
-                liveWatts={liveWatts}
-                displayTemp={displayTemp}
-                displayHum={displayHum}
-                displayAqi={displayAqi}
-                telemetry={telemetry}
-                onOpenAnalytics={() => {
-                  setSidebarView('energy')
-                  handleSelectTab('analytics')
-                }}
-              />
-            </div>
-
-            {/* 3. Bottom Bento Row: Room Controls + AI Assistant + Recent Activity */}
-            <AionestBottomBento
-              rooms={rooms}
-              devices={devices}
-              activities={activities}
-              onToggleRoom={handleToggleRoom}
-              onToggleKindInRoom={handleToggleKindInRoom}
-              onSelectRoom={setSelectedRoomId}
-              onViewAllRooms={() => {
-                setSidebarView('rooms')
-                roomsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }}
-              onOpenAssistantListen={() => assistantRef.current?.openAndListen()}
-              onRunAssistantText={handleRunAssistantPrompt}
-              onOpenNotifications={() => setShowNotifications(true)}
-            />
-
-            {/* 4. Room Filter Bar & Detailed Appliances Grid */}
-            <div ref={roomsSectionRef} className="room-filter-bar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            {/* 2. Room Navigation Pills */}
+            <div className="room-filter-bar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
                 {rooms.map((r) => (
                   <button
@@ -2259,8 +2099,6 @@ export default function App() {
           }
         }}
       />
-        </div>
-      </div>
     </div>
   )
 }
