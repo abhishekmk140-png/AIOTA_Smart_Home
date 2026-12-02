@@ -11,6 +11,7 @@ import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
 import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
 import { AnalyticsView } from './AnalyticsView'
+import { RoomLiveTelemetry } from './RoomLiveTelemetry'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'analytics' | 'settings'
@@ -205,6 +206,19 @@ export default function App() {
     const id = setInterval(refresh, 20000)
     return () => clearInterval(id)
   }, [])
+
+  useEffect(() => {
+    if (tab !== 'automation') return
+    const pollNodes = async () => {
+      try {
+        const nds = await api.nodes()
+        setNodes(nds)
+      } catch { }
+    }
+    void pollNodes()
+    const id = setInterval(pollNodes, 5000)
+    return () => clearInterval(id)
+  }, [tab])
 
   useEffect(() => {
     try {
@@ -962,6 +976,15 @@ export default function App() {
         {/* 2. AUTOMATION TAB */}
         {tab === 'automation' && (
           <div className="app-section">
+            <RoomLiveTelemetry
+              nodes={nodes}
+              telemetry={telemetry}
+              fallbackTemp={displayTemp}
+              fallbackHum={displayHum}
+              tempOffset={tempOffset}
+              humOffset={humOffset}
+            />
+
             <div className="section-head-row">
               <h3>Automation Scenes ({scenes.length})</h3>
               <button className="section-action-link" onClick={() => openSceneModal()}>
