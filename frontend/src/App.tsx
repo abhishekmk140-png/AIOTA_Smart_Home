@@ -960,51 +960,6 @@ export default function App() {
                 })}
               </div>
             </div>
-
-            {/* Quick Scenes with Configure Button */}
-            <div className="app-section" style={{ paddingTop: 0 }}>
-              <div className="section-head-row">
-                <h3 style={{ margin: 0 }}>Quick Scenes</h3>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button className="section-action-link" onClick={() => openSceneModal()}>
-                    + New Scene
-                  </button>
-                </div>
-              </div>
-              <div className="scenes-scroll">
-                {scenes.map((s) => {
-                  const SIcon = sceneIconFor(s.icon)
-                  return (
-                    <div key={s.id} className="mobile-scene-card">
-                      <div className="scene-card-top">
-                        <div className="scene-icon-bubble">
-                          <SIcon size={16} />
-                        </div>
-                        <button
-                          className="icon-pill-btn"
-                          style={{ width: 24, height: 24 }}
-                          title="Configure scene rooms & actions"
-                          onClick={() => openSceneModal(s)}
-                        >
-                          <Sliders size={11} />
-                        </button>
-                      </div>
-                      <div onClick={() => handleApplyScene(s.id)} style={{ cursor: 'pointer' }}>
-                        <b>{s.name}</b>
-                        <span>{s.actions.length} channels configured</span>
-                      </div>
-                      <button
-                        className="master-chip on"
-                        style={{ marginTop: 6, width: '100%', padding: '4px 0', fontSize: 11 }}
-                        onClick={() => handleApplyScene(s.id)}
-                      >
-                        ACTIVATE
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
           </>
         )}
 
