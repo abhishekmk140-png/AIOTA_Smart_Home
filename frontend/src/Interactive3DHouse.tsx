@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, AirVent, Box, Eye, Fan, Lightbulb, PlugZap, Radio,
+  Activity, AirVent, Box, Eye, Fan, Lightbulb, Pause, Play, PlugZap, Radio,
   RotateCcw, Thermometer, Users, UserCheck, Zap
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
@@ -51,11 +51,17 @@ export function Interactive3DHouse({
 }: Interactive3DHouseProps) {
   const mountRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(true)
+  const [autoRotate, setAutoRotate] = useState(true)
+  const autoRotateRef = useRef(true)
   const yawRef = useRef(0)
   const targetYawRef = useRef(0)
   const isDraggingRef = useRef(false)
   const dragMovedRef = useRef(false)
   const dragStartXRef = useRef(0)
+
+  useEffect(() => {
+    autoRotateRef.current = autoRotate
+  }, [autoRotate])
 
   const threeRooms = useMemo(() => {
     if (rooms.length >= 3) return rooms.slice(0, 3)
@@ -88,11 +94,7 @@ export function Interactive3DHouse({
 
   useEffect(() => {
     selectedIdRef.current = selectedRoomId
-    const idx = threeRooms.findIndex((r) => r.id === selectedRoomId)
-    if (idx === 0) targetYawRef.current = 0.22
-    else if (idx === 1) targetYawRef.current = 0
-    else if (idx === 2) targetYawRef.current = -0.22
-  }, [selectedRoomId, threeRooms])
+  }, [selectedRoomId])
 
   useEffect(() => {
     onSelectRoomRef.current = onSelectRoom
@@ -110,8 +112,8 @@ export function Interactive3DHouse({
     const width = Math.max(280, container.clientWidth)
     const height = Math.max(220, container.clientHeight)
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80)
-    camera.position.set(0, 8.8, 13.6)
-    camera.lookAt(0, 0.9, 0)
+    camera.position.set(0, 9.6, 17.4)
+    camera.lookAt(0, 1.0, 0)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     renderer.setSize(width, height)
@@ -158,11 +160,13 @@ export function Interactive3DHouse({
     baseMesh.receiveShadow = true
     houseGroup.add(baseMesh)
 
-    // Back Wall & Open-Cut Roof Rafters (gives clear 3D "House" silhouette)
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(16.2, 3.6, 0.24), wallMat)
-    backWall.position.set(0, 1.8, -3.95)
-    backWall.receiveShadow = true
-    houseGroup.add(backWall)
+    // Back Low Wall + Panoramic Glass Upper Wall (keeps 360° view transparent from behind)
+    const backWaistWall = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.25, 0.22), wallMat)
+    backWaistWall.position.set(0, 0.625, -3.95)
+    backWaistWall.receiveShadow = true
+    const backGlass = new THREE.Mesh(new THREE.BoxGeometry(16.2, 2.35, 0.1), glassMat)
+    backGlass.position.set(0, 2.42, -3.95)
+    houseGroup.add(backWaistWall, backGlass)
 
     // Roof Gable Beams
     const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.2, 0.24), roofFrameMat)
@@ -326,7 +330,7 @@ export function Interactive3DHouse({
       if (Math.abs(dx) > 6) {
         dragMovedRef.current = true
         dragStartXRef.current = e.clientX
-        targetYawRef.current = Math.max(-0.55, Math.min(0.55, targetYawRef.current + dx * 0.0045))
+        targetYawRef.current += dx * 0.006
       }
     }
 
@@ -367,12 +371,18 @@ export function Interactive3DHouse({
 
     let rafId = 0
     const clock = new THREE.Clock()
+    let elapsed = 0
 
     const animate = () => {
       rafId = requestAnimationFrame(animate)
-      const elapsed = clock.getElapsedTime()
+      const dt = Math.min(0.05, clock.getDelta())
+      elapsed += dt
 
-      yawRef.current += (targetYawRef.current - yawRef.current) * 0.09
+      if (autoRotateRef.current && !isDraggingRef.current) {
+        targetYawRef.current += dt * 0.42
+      }
+
+      yawRef.current += (targetYawRef.current - yawRef.current) * 0.1
       houseGroup.rotation.y = yawRef.current
 
       roomHandles.forEach((rh, idx) => {
@@ -450,8 +460,16 @@ export function Interactive3DHouse({
           <button
             className="icon-pill-btn"
             style={{ width: 30, height: 30 }}
+            title={autoRotate ? 'Pause 360° auto-rotation' : 'Resume 360° auto-rotation'}
+            onClick={() => setAutoRotate((v) => !v)}
+          >
+            {autoRotate ? <Pause size={13} /> : <Play size={13} />}
+          </button>
+          <button
+            className="icon-pill-btn"
+            style={{ width: 30, height: 30 }}
             title="Reset 3D angle"
-            onClick={() => { targetYawRef.current = 0 }}
+            onClick={() => { targetYawRef.current = 0; yawRef.current = 0 }}
           >
             <RotateCcw size={13} />
           </button>
