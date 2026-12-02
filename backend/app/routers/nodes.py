@@ -1,9 +1,14 @@
 import asyncio
+import html
+import os
 import re
 import socket
 import subprocess
 import sys
+import tempfile
+import time
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
@@ -118,7 +123,8 @@ def _scan_windows_wifi() -> dict:
         m_entry = re.match(r"^\s*SSID\s+\d+\s*:\s*(.*)$", line)
         if m_entry:
             name = m_entry.group(1).strip()
-            current_ssid = name if name else None
+            # Show only real nearby Wi-Fi networks (skip hidden empty or Wi-Fi Direct virtual APs)
+            current_ssid = name if (name and not name.startswith("DIRECT-")) else None
             if current_ssid and current_ssid not in by_ssid:
                 by_ssid[current_ssid] = {
                     "ssid": current_ssid,
@@ -167,24 +173,10 @@ def _scan_windows_wifi() -> dict:
                 "saved": conn_ssid in saved_set,
             }
 
-    # Add saved profiles (prioritize AIOTA / ESP32 / router profiles cleanly)
-    for prof in saved_names:
-        if prof not in by_ssid:
-            by_ssid[prof] = {
-                "ssid": prof,
-                "signal": None,
-                "authentication": "Saved Profile",
-                "band": "5 GHz" if "5G" in prof.upper() else "2.4 GHz",
-                "channel": None,
-                "connected": prof == conn_ssid,
-                "in_range": False,
-                "saved": True,
-            }
-
     ordered = sorted(
         by_ssid.values(),
         key=lambda x: (
-            0 if x["connected"] else (1 if x["in_range"] else 2),
+            0 if x["connected"] else 1,
             -(x["signal"] or 0),
             x["ssid"].lower(),
         ),
@@ -247,8 +239,115 @@ def _scan_posix_wifi() -> dict:
     }
 
 
+class WifiConnectRequest(BaseModel):
+    ssid: str
+
+
+def _connect_windows_wifi(ssid: str) -> dict:
+    target = ssid.strip()
+    if not target:
+        return {"ok": False, "connected": False, "ssid": "", "ip_address": _get_local_ip(), "message": "Missing SSID."}
+
+    scan = _scan_windows_wifi()
+    current_ssid = scan["connected"].get("ssid")
+    if current_ssid == target:
+        return {
+            "ok": True,
+            "connected": True,
+            "ssid": target,
+            "ip_address": scan["connected"].get("ip_address"),
+            "message": f"Already connected to {target}",
+        }
+
+    matched = next((n for n in scan["networks"] if n["ssid"] == target), None)
+    is_open = bool(matched and "open" in (matched.get("authentication") or "").lower())
+    is_saved = bool(matched and matched.get("saved"))
+
+    if not is_saved:
+        prof_txt = _run_text(["netsh", "wlan", "show", "profiles"])
+        saved_names = {
+            m.group(1).strip()
+            for m in re.finditer(r"All User Profile\s*:\s*(.+)$", prof_txt, re.M)
+            if m.group(1).strip()
+        }
+        is_saved = target in saved_names
+
+    if not is_saved and not is_open:
+        return {
+            "ok": False,
+            "connected": False,
+            "ssid": target,
+            "ip_address": scan["connected"].get("ip_address"),
+            "message": f"'{target}' is secured and not saved in Windows Wi-Fi yet. Connect once in Windows Wi-Fi for auto-connect.",
+        }
+
+    if not is_saved and is_open:
+        esc = html.escape(target)
+        hex_name = target.encode("utf-8").hex()
+        xml = (
+            '<?xml version="1.0"?>'
+            '<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">'
+            f"<name>{esc}</name>"
+            "<SSIDConfig><SSID>"
+            f"<hex>{hex_name}</hex><name>{esc}</name>"
+            "</SSID></SSIDConfig>"
+            "<connectionType>ESS</connectionType>"
+            "<connectionMode>auto</connectionMode>"
+            "<MSM><security><authEncryption>"
+            "<authentication>open</authentication><encryption>none</encryption><useOneX>false</useOneX>"
+            "</authEncryption></security></MSM>"
+            "</WLANProfile>"
+        )
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8") as f:
+                f.write(xml)
+                tmp_path = f.name
+            subprocess.run(["netsh", "wlan", "add", "profile", f"filename={tmp_path}"], check=False, timeout=5)
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+    res = subprocess.run(
+        ["netsh", "wlan", "connect", f"name={target}", f"ssid={target}"],
+        capture_output=True,
+        text=True,
+        timeout=6,
+    )
+    time.sleep(1.5)
+    after = _scan_windows_wifi()
+    now_conn = after["connected"].get("ssid") == target
+    return {
+        "ok": res.returncode == 0 or now_conn,
+        "connected": now_conn,
+        "ssid": target,
+        "ip_address": after["connected"].get("ip_address"),
+        "message": f"Connected automatically to {target}" if now_conn else (res.stdout.strip() or res.stderr.strip() or f"Connecting to {target}..."),
+    }
+
+
+def _connect_posix_wifi(ssid: str) -> dict:
+    target = ssid.strip()
+    res = subprocess.run(["nmcli", "dev", "wifi", "connect", target], capture_output=True, text=True, timeout=10)
+    ok = res.returncode == 0
+    return {
+        "ok": ok,
+        "connected": ok,
+        "ssid": target,
+        "ip_address": _get_local_ip(),
+        "message": f"Connected automatically to {target}" if ok else (res.stderr.strip() or res.stdout.strip() or "Auto-connect requires saved Wi-Fi profile"),
+    }
+
+
 @router.get("/wifi")
 async def list_wifi_networks():
     if sys.platform == "win32":
         return await asyncio.to_thread(_scan_windows_wifi)
     return await asyncio.to_thread(_scan_posix_wifi)
+
+
+@router.post("/wifi/connect")
+async def connect_wifi_network(payload: WifiConnectRequest):
+    if sys.platform == "win32":
+        return await asyncio.to_thread(_connect_windows_wifi, payload.ssid)
+    return await asyncio.to_thread(_connect_posix_wifi, payload.ssid)

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power,
+  Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power,
   Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
@@ -135,11 +135,10 @@ export default function App() {
   const [devIp, setDevIp] = useState('')
 
   // Settings Wi-Fi & Host state
-  const [wifiSsid, setWifiSsid] = useState('Airtel_AIOTA.tech')
-  const [wifiPassword, setWifiPassword] = useState('')
   const [wifiStatus, setWifiStatus] = useState('Connected (192.168.1.11)')
   const [wifiNetworks, setWifiNetworks] = useState<WifiNetworkInfo[]>([])
   const [isScanningWifi, setIsScanningWifi] = useState(false)
+  const [connectingSsid, setConnectingSsid] = useState<string | null>(null)
   const [apiHostInput, setApiHostInput] = useState(() => {
     let saved = localStorage.getItem('aiota-backend-url')
     if (saved && saved.includes('trycloudflare.com') && saved !== DEFAULT_REMOTE_BACKEND) {
@@ -218,7 +217,6 @@ export default function App() {
         const ip = res.connected.ip_address || '192.168.1.11'
         const sig = res.connected.signal != null ? ` · ${res.connected.signal}%` : ''
         setWifiStatus(`Connected: ${res.connected.ssid} (${ip}${sig})`)
-        setWifiSsid((prev) => prev || res.connected.ssid || '')
       }
     } catch {
       // Keep previous list if offline
@@ -712,12 +710,24 @@ export default function App() {
     }
   }
 
-  function handleConnectWifi() {
-    setWifiStatus(`Connecting to ${wifiSsid}...`)
-    setTimeout(() => {
-      setWifiStatus(`Connected to ${wifiSsid} (IP: 192.168.1.10)`)
-      setToastMsg(`Wi-Fi connected to ${wifiSsid}`)
-    }, 1500)
+  async function handleConnectWifi(ssid: string) {
+    setConnectingSsid(ssid)
+    setWifiStatus(`Connecting automatically to ${ssid}...`)
+    try {
+      const res = await api.connectWifi(ssid)
+      await scanWifiNetworks()
+      if (res.ok) {
+        setToastMsg(res.message)
+      } else {
+        setError(res.message)
+      }
+      setTimeout(() => setToastMsg(''), 3500)
+    } catch {
+      setError(`Could not connect to ${ssid}`)
+      await scanWifiNetworks()
+    } finally {
+      setConnectingSsid(null)
+    }
   }
 
   return (
@@ -1154,11 +1164,11 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* Available Networks List */}
+                {/* Available Wi-Fi Networks (Tap to auto-connect without password) */}
                 <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: 0.4 }}>
-                      AVAILABLE NETWORKS ({wifiNetworks.length})
+                      AVAILABLE WI-FI NETWORKS ({wifiNetworks.length})
                     </span>
                     <button
                       className="master-chip"
@@ -1171,641 +1181,609 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div style={{ display: 'grid', gap: 6, maxHeight: 200, overflowY: 'auto', paddingRight: 2, marginBottom: 10 }}>
+                  <div style={{ display: 'grid', gap: 6, maxHeight: 230, overflowY: 'auto', paddingRight: 2 }}>
                     {wifiNetworks.map((net) => {
-                      const isSelected = wifiSsid === net.ssid
+                      const isConnecting = connectingSsid === net.ssid
                       return (
                         <button
                           key={net.ssid}
                           type="button"
-                          onClick={() => setWifiSsid(net.ssid)}
+                          disabled={Boolean(connectingSsid)}
+                          onClick={() => void handleConnectWifi(net.ssid)}
                           style={{
                             width: '100%',
                             justifyContent: 'space-between',
-                            padding: '8px 10px',
+                            padding: '9px 11px',
                             borderRadius: 11,
-                            background: isSelected ? 'var(--accent-glow)' : 'var(--panel-subtle)',
-                            border: `1px solid ${isSelected ? 'var(--accent)' : 'var(--line)'}`,
+                            background: net.connected ? 'var(--green-glow)' : 'var(--panel-subtle)',
+                            border: `1px solid ${net.connected ? 'rgba(16,185,129,0.4)' : 'var(--line)'}`,
                             textAlign: 'left',
                             gap: 8,
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                             <Wifi
-                              size={14}
-                              color={net.connected ? 'var(--green)' : net.in_range ? 'var(--accent-light)' : 'var(--muted)'}
+                              size={15}
+                              color={net.connected ? 'var(--green)' : 'var(--accent-light)'}
                             />
                             <div style={{ minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                   {net.ssid}
                                 </span>
                                 {net.connected && (
-                                  <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'var(--green-glow)', color: 'var(--green)' }}>
+                                  <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'rgba(16,185,129,0.2)', color: 'var(--green)' }}>
                                     CONNECTED
-                                  </span>
-                                )}
-                                {!net.connected && net.in_range && (
-                                  <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 6px', borderRadius: 99, background: 'var(--accent-glow)', color: 'var(--accent-light)' }}>
-                                    IN RANGE
-                                  </span>
-                                )}
-                                {!net.connected && !net.in_range && net.saved && (
-                                  <span style={{ fontSize: 9, fontWeight: 600, padding: '1px 6px', borderRadius: 99, border: '1px solid var(--line)', color: 'var(--muted)' }}>
-                                    SAVED
                                   </span>
                                 )}
                               </div>
                               <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 1 }}>
-                                {[net.band, net.authentication].filter(Boolean).join(' · ')}
+                                {[net.band, net.signal != null ? `${net.signal}% signal` : null, net.saved ? 'Auto-Connect Ready' : net.authentication]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </div>
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, color: 'var(--muted)', fontSize: 11 }}>
-                            {net.signal != null && (
-                              <span style={{ fontWeight: 700, color: net.connected ? 'var(--green)' : 'var(--text)' }}>
-                                {net.signal}%
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, fontSize: 11 }}>
+                            {net.connected ? (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--green)', fontWeight: 700 }}>
+                                <Check size={13} /> Active
+                              </span>
+                            ) : (
+                              <span className="master-chip on" style={{ padding: '4px 10px', height: 'auto', fontSize: 10.5 }}>
+                                {isConnecting ? 'Connecting...' : 'Connect'}
                               </span>
                             )}
-                            {net.authentication && !net.authentication.toLowerCase().includes('open') && (
-                              <Lock size={11} />
-                            )}
-                            {isSelected && <Check size={13} color="var(--accent-light)" />}
                           </div>
                         </button>
                       )
                     })}
 
                     {wifiNetworks.length === 0 && (
-                      <div style={{ padding: '10px', textAlign: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--panel-subtle)', borderRadius: 10, border: '1px solid var(--line)' }}>
-                        {isScanningWifi ? 'Scanning nearby Wi-Fi networks...' : 'Tap "Scan" to list nearby Wi-Fi networks'}
+                      <div style={{ padding: '12px', textAlign: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--panel-subtle)', borderRadius: 10, border: '1px solid var(--line)' }}>
+                        {isScanningWifi ? 'Scanning nearby Wi-Fi networks...' : 'No available Wi-Fi networks detected. Tap Scan to retry.'}
                       </div>
                     )}
                   </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 8, marginBottom: 8 }}>
-                    <input
-                      className="sheet-input"
-                      style={{ marginBottom: 0 }}
-                      value={wifiSsid}
-                      onChange={(e) => setWifiSsid(e.target.value)}
-                      placeholder="Wi-Fi SSID"
-                    />
-                    <input
-                      className="sheet-input"
-                      style={{ marginBottom: 0 }}
-                      type="password"
-                      value={wifiPassword}
-                      onChange={(e) => setWifiPassword(e.target.value)}
-                      placeholder="Password"
-                    />
-                  </div>
-                  <button
-                    className="btn-primary"
-                    style={{ width: '100%', padding: '9px 14px' }}
-                    onClick={handleConnectWifi}
-                  >
-                    <Wifi size={14} style={{ marginRight: 6 }} /> Connect to Network
-                  </button>
                 </div>
               </div>
 
-              {/* Localhost / Server Host Manager */}
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Globe size={18} color="var(--accent-light)" />
-                    <div>
-                      <h4 style={{ fontSize: 13 }}>Server & Tunnel Host</h4>
-                      <p>Local or remote Cloudflare backend URL</p>
+                {/* Localhost / Server Host Manager */}
+                <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Globe size={18} color="var(--accent-light)" />
+                      <div>
+                        <h4 style={{ fontSize: 13 }}>Server & Tunnel Host</h4>
+                        <p>Local or remote Cloudflare backend URL</p>
+                      </div>
                     </div>
+                    {pingLatency && (
+                      <span className="node-pulse-badge" style={{ color: pingLatency.includes('ms') ? 'var(--green)' : 'var(--red)' }}>
+                        {pingLatency}
+                      </span>
+                    )}
                   </div>
-                  {pingLatency && (
-                    <span className="node-pulse-badge" style={{ color: pingLatency.includes('ms') ? 'var(--green)' : 'var(--red)' }}>
-                      {pingLatency}
-                    </span>
+
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="sheet-input"
+                      style={{ marginBottom: 0, flex: 1 }}
+                      value={apiHostInput}
+                      onChange={(e) => setApiHostInput(e.target.value)}
+                      placeholder="e.g. http://192.168.1.11:5173"
+                    />
+                    <button
+                      className="btn-secondary"
+                      style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
+                      onClick={testHostConnection}
+                    >
+                      <RefreshCw size={14} style={{ marginRight: 6 }} /> Test Ping
+                    </button>
+                  </div>
+                  {apiHostInput !== DEFAULT_REMOTE_BACKEND && (
+                    <div>
+                      <button
+                        className="master-chip on"
+                        style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8 }}
+                        onClick={() => {
+                          setApiHostInput(DEFAULT_REMOTE_BACKEND)
+                          localStorage.setItem('aiota-backend-url', DEFAULT_REMOTE_BACKEND)
+                          testHostConnectionTarget(DEFAULT_REMOTE_BACKEND)
+                        }}
+                      >
+                        Use Active Live Tunnel
+                      </button>
+                    </div>
                   )}
                 </div>
+              </div>
 
+              {/* Hardware Nodes */}
+              <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>ESP32-S3 NODES</h4>
+              <div className="nodes-grid">
+                {(nodes.length
+                  ? nodes
+                  : rooms.map((r, i) => ({
+                    node_id: `aiota-node-${r.id}`,
+                    name: `ESP32 Node · ${r.name}`,
+                    room_name: r.name,
+                    online: true,
+                    ip_address: esp32Ip || '192.168.1.22',
+                    relay_count: r.devices.length,
+                    active_relays: r.devices.filter((d) => d.is_on).length,
+                    temperature: 24.8 + i * 0.4,
+                    humidity: 52 + i * 2,
+                    motion: false,
+                    last_seen: null,
+                  }))
+                ).map((n) => (
+                  <div key={n.node_id} className="room-master-card" style={{ marginBottom: 0, padding: '12px 16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div className="tile-icon-bubble" style={{ width: 36, height: 36 }}>
+                        <Cpu size={18} />
+                      </div>
+                      <div>
+                        <b style={{ fontSize: 13 }}>{n.node_id}</b>
+                        <p>{n.room_name} · {n.ip_address || 'DHCP'}</p>
+                      </div>
+                    </div>
+                    <span className="node-pulse-badge">
+                      <span className="node-pulse-dot" />
+                      ONLINE
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ marginTop: 18 }}>
+                <button className="btn-secondary" style={{ width: '100%' }} onClick={() => openAddDevice()}>
+                  + Register New Appliance
+                </button>
+              </div>
+            </div>
+        )}
+          </div>
+
+      {/* Bottom Navigation Dock */}
+        <nav className="mobile-bottom-nav">
+          <button
+            className={`nav-tab-btn ${tab === 'home' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('home')}
+          >
+            <div className="nav-icon-wrapper">
+              <Home size={20} />
+            </div>
+            <span>Home</span>
+            {tab === 'home' && <span className="nav-active-pip" />}
+          </button>
+          <button
+            className={`nav-tab-btn ${tab === 'automation' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('automation')}
+          >
+            <div className="nav-icon-wrapper">
+              <Bot size={20} />
+            </div>
+            <span>Automate</span>
+            {tab === 'automation' && <span className="nav-active-pip" />}
+          </button>
+          <button
+            className={`nav-tab-btn ${tab === 'analytics' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('analytics')}
+          >
+            <div className="nav-icon-wrapper">
+              <BarChart3 size={20} />
+            </div>
+            <span>Analytics</span>
+            {tab === 'analytics' && <span className="nav-active-pip" />}
+          </button>
+          <button
+            className={`nav-tab-btn ${tab === 'settings' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('settings')}
+          >
+            <div className="nav-icon-wrapper">
+              <Settings size={20} />
+            </div>
+            <span>Settings</span>
+            {tab === 'settings' && <span className="nav-active-pip" />}
+          </button>
+        </nav>
+
+        {/* MODALS */}
+
+        {/* 1. Configure Rooms Sheet (Add & Delete) */}
+        {showRoomConfig && (
+          <div className="bottom-sheet-backdrop" onClick={() => setShowRoomConfig(false)}>
+            <div className="bottom-sheet" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-handle" />
+              <div className="sheet-head">
+                <h3>Configure Rooms</h3>
+                <button onClick={() => setShowRoomConfig(false)}><X size={18} /></button>
+              </div>
+
+              {/* Add Room Section */}
+              <div style={{ marginBottom: 18 }}>
+                <small style={{ color: 'var(--muted)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
+                  Add New Room
+                </small>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <input
                     className="sheet-input"
                     style={{ marginBottom: 0, flex: 1 }}
-                    value={apiHostInput}
-                    onChange={(e) => setApiHostInput(e.target.value)}
-                    placeholder="e.g. http://192.168.1.11:5173"
+                    autoFocus
+                    value={roomName}
+                    onChange={(e) => setRoomName(e.target.value)}
+                    placeholder="Room name (e.g. Master Bedroom, Hall)..."
+                    onKeyDown={(e) => e.key === 'Enter' && handleCreateRoom()}
                   />
                   <button
-                    className="btn-secondary"
-                    style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
-                    onClick={testHostConnection}
+                    className="btn-primary"
+                    style={{ padding: '0 16px', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
+                    onClick={handleCreateRoom}
                   >
-                    <RefreshCw size={14} style={{ marginRight: 6 }} /> Test Ping
+                    <Plus size={16} /> Add
                   </button>
                 </div>
-                {apiHostInput !== DEFAULT_REMOTE_BACKEND && (
-                  <div>
-                    <button
-                      className="master-chip on"
-                      style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8 }}
-                      onClick={() => {
-                        setApiHostInput(DEFAULT_REMOTE_BACKEND)
-                        localStorage.setItem('aiota-backend-url', DEFAULT_REMOTE_BACKEND)
-                        testHostConnectionTarget(DEFAULT_REMOTE_BACKEND)
-                      }}
-                    >
-                      Use Active Live Tunnel
-                    </button>
+              </div>
+
+              {/* Existing Rooms Section */}
+              <div>
+                <small style={{ color: 'var(--muted)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
+                  Existing Rooms ({rooms.length})
+                </small>
+
+                {rooms.length === 0 ? (
+                  <div style={{ padding: '22px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 13, background: 'var(--panel)', borderRadius: 12, border: '1px dashed var(--line)' }}>
+                    No rooms created yet. Add a room above to group your appliances.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
+                    {rooms.map((r) => {
+                      const devCount = devices.filter((d) => d.room_id === r.id).length
+                      return (
+                        <div
+                          key={r.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '10px 14px',
+                            background: 'var(--panel)',
+                            border: '1px solid var(--line)',
+                            borderRadius: 12,
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</div>
+                            <div style={{ color: 'var(--muted)', fontSize: 11 }}>
+                              {devCount} {devCount === 1 ? 'appliance' : 'appliances'} assigned
+                            </div>
+                          </div>
+
+                          <button
+                            style={{
+                              background: 'rgba(239, 68, 68, 0.12)',
+                              color: '#ef4444',
+                              border: '1px solid rgba(239, 68, 68, 0.25)',
+                              padding: '6px 12px',
+                              borderRadius: 8,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => handleDeleteRoom(r.id, r.name)}
+                            title={`Delete ${r.name}`}
+                          >
+                            <Trash2 size={13} />
+                            Delete
+                          </button>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Hardware Nodes */}
-            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>ESP32-S3 NODES</h4>
-            <div className="nodes-grid">
-              {(nodes.length
-                ? nodes
-                : rooms.map((r, i) => ({
-                  node_id: `aiota-node-${r.id}`,
-                  name: `ESP32 Node · ${r.name}`,
-                  room_name: r.name,
-                  online: true,
-                  ip_address: esp32Ip || '192.168.1.22',
-                  relay_count: r.devices.length,
-                  active_relays: r.devices.filter((d) => d.is_on).length,
-                  temperature: 24.8 + i * 0.4,
-                  humidity: 52 + i * 2,
-                  motion: false,
-                  last_seen: null,
-                }))
-              ).map((n) => (
-                <div key={n.node_id} className="room-master-card" style={{ marginBottom: 0, padding: '12px 16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div className="tile-icon-bubble" style={{ width: 36, height: 36 }}>
-                      <Cpu size={18} />
-                    </div>
-                    <div>
-                      <b style={{ fontSize: 13 }}>{n.node_id}</b>
-                      <p>{n.room_name} · {n.ip_address || 'DHCP'}</p>
-                    </div>
-                  </div>
-                  <span className="node-pulse-badge">
-                    <span className="node-pulse-dot" />
-                    ONLINE
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ marginTop: 18 }}>
-              <button className="btn-secondary" style={{ width: '100%' }} onClick={() => openAddDevice()}>
-                + Register New Appliance
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Navigation Dock */}
-      <nav className="mobile-bottom-nav">
-        <button
-          className={`nav-tab-btn ${tab === 'home' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('home')}
-        >
-          <div className="nav-icon-wrapper">
-            <Home size={20} />
-          </div>
-          <span>Home</span>
-          {tab === 'home' && <span className="nav-active-pip" />}
-        </button>
-        <button
-          className={`nav-tab-btn ${tab === 'automation' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('automation')}
-        >
-          <div className="nav-icon-wrapper">
-            <Bot size={20} />
-          </div>
-          <span>Automate</span>
-          {tab === 'automation' && <span className="nav-active-pip" />}
-        </button>
-        <button
-          className={`nav-tab-btn ${tab === 'analytics' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('analytics')}
-        >
-          <div className="nav-icon-wrapper">
-            <BarChart3 size={20} />
-          </div>
-          <span>Analytics</span>
-          {tab === 'analytics' && <span className="nav-active-pip" />}
-        </button>
-        <button
-          className={`nav-tab-btn ${tab === 'settings' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('settings')}
-        >
-          <div className="nav-icon-wrapper">
-            <Settings size={20} />
-          </div>
-          <span>Settings</span>
-          {tab === 'settings' && <span className="nav-active-pip" />}
-        </button>
-      </nav>
-
-      {/* MODALS */}
-
-      {/* 1. Configure Rooms Sheet (Add & Delete) */}
-      {showRoomConfig && (
-        <div className="bottom-sheet-backdrop" onClick={() => setShowRoomConfig(false)}>
-          <div className="bottom-sheet" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <div className="sheet-head">
-              <h3>Configure Rooms</h3>
-              <button onClick={() => setShowRoomConfig(false)}><X size={18} /></button>
-            </div>
-
-            {/* Add Room Section */}
-            <div style={{ marginBottom: 18 }}>
-              <small style={{ color: 'var(--muted)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
-                Add New Room
-              </small>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  className="sheet-input"
-                  style={{ marginBottom: 0, flex: 1 }}
-                  autoFocus
-                  value={roomName}
-                  onChange={(e) => setRoomName(e.target.value)}
-                  placeholder="Room name (e.g. Master Bedroom, Hall)..."
-                  onKeyDown={(e) => e.key === 'Enter' && handleCreateRoom()}
-                />
-                <button
-                  className="btn-primary"
-                  style={{ padding: '0 16px', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
-                  onClick={handleCreateRoom}
-                >
-                  <Plus size={16} /> Add
+              <div className="sheet-actions" style={{ marginTop: 22 }}>
+                <button className="btn-secondary" style={{ width: '100%' }} onClick={() => setShowRoomConfig(false)}>
+                  Done
                 </button>
               </div>
             </div>
+          </div>
+        )}
 
-            {/* Existing Rooms Section */}
-            <div>
-              <small style={{ color: 'var(--muted)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
-                Existing Rooms ({rooms.length})
+        {/* 2. Add / Edit Device Sheet */}
+        {showDeviceModal && (
+          <div className="bottom-sheet-backdrop" onClick={() => setShowDeviceModal(false)}>
+            <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-handle" />
+              <div className="sheet-head">
+                <h3>{editingDevice ? 'Edit Appliance' : 'Add Appliance'}</h3>
+                <button onClick={() => setShowDeviceModal(false)}><X size={18} /></button>
+              </div>
+
+              <input
+                className="sheet-input"
+                autoFocus
+                value={devName}
+                onChange={(e) => setDevName(e.target.value)}
+                placeholder="Device Name (e.g. Bedside Light)"
+              />
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Type</small>
+                  <select className="sheet-input" value={devKind} onChange={(e) => setDevKind(e.target.value)}>
+                    <option value="light">Light</option>
+                    <option value="fan">Fan</option>
+                    <option value="ac">Air Conditioner</option>
+                    <option value="socket">Socket</option>
+                  </select>
+                </div>
+                <div>
+                  <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Relay Channel</small>
+                  <select className="sheet-input" value={devChannel} onChange={(e) => setDevChannel(Number(e.target.value))}>
+                    {[1, 2, 3, 4, 5, 6].map((ch) => (
+                      <option key={ch} value={ch}>CH {ch}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Room</small>
+                  <select
+                    className="sheet-input"
+                    value={devRoomId ?? ''}
+                    onChange={(e) => setDevRoomId(e.target.value ? Number(e.target.value) : null)}
+                  >
+                    <option value="">None (Unassigned)</option>
+                    {rooms.map((r) => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Node</small>
+                  <select className="sheet-input" value={devNodeId} onChange={(e) => setDevNodeId(e.target.value)}>
+                    <option value="aiota-living">aiota-living (ESP32-S3)</option>
+                    <option value="aiota-node-2">aiota-node-2</option>
+                    <option value="custom">custom</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="sheet-actions">
+                {editingDevice ? (
+                  <>
+                    <button className="btn-secondary" style={{ color: 'var(--red)' }} onClick={() => handleDeleteDevice(editingDevice.id, editingDevice.name)}>
+                      Delete
+                    </button>
+                    <button className="btn-primary" onClick={handleSaveDevice}>
+                      Save Changes
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button className="btn-secondary" onClick={() => setShowDeviceModal(false)}>Cancel</button>
+                    <button className="btn-primary" onClick={handleSaveDevice}>Add Device</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Create / Configure Scene Sheet (With Add/Remove Rooms options) */}
+        {showAddScene && (
+          <div className="bottom-sheet-backdrop" onClick={() => setShowAddScene(false)}>
+            <div className="bottom-sheet" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-handle" />
+              <div className="sheet-head">
+                <h3>{editingScene ? `Configure Scene: ${editingScene.name}` : 'Create Custom Scene'}</h3>
+                <button onClick={() => setShowAddScene(false)}><X size={18} /></button>
+              </div>
+
+              <input
+                className="sheet-input"
+                autoFocus
+                value={sceneName}
+                onChange={(e) => setSceneName(e.target.value)}
+                placeholder="Scene Name (e.g. Movie Night)"
+              />
+
+              <input
+                className="sheet-input"
+                value={sceneDesc}
+                onChange={(e) => setSceneDesc(e.target.value)}
+                placeholder="Description (optional)"
+              />
+
+              <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                {['Sun', 'Moon', 'Power', 'Zap', 'Bot'].map((ic) => {
+                  const SIcon = sceneIconFor(ic)
+                  return (
+                    <button
+                      key={ic}
+                      className="icon-pill-btn"
+                      style={{
+                        border: sceneIcon === ic ? '1px solid var(--accent)' : '1px solid var(--line)',
+                        color: sceneIcon === ic ? 'var(--accent-light)' : 'var(--muted)'
+                      }}
+                      onClick={() => setSceneIcon(ic)}
+                    >
+                      <SIcon size={16} />
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Quick Room Toggle Pills (Add / Remove entire Rooms) */}
+              <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block', marginBottom: 8 }}>
+                ADD / REMOVE ROOMS IN THIS SCENE:
+              </small>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                {rooms.map((r) => {
+                  const roomDevs = devices.filter((d) => d.room_id === r.id)
+                  const isEntireRoomIncluded = roomDevs.length > 0 && roomDevs.every((d) => sceneActions[d.id]?.included)
+                  return (
+                    <button
+                      key={r.id}
+                      className={`master-chip ${isEntireRoomIncluded ? 'on' : ''}`}
+                      onClick={() => toggleRoomInScene(r.id, !isEntireRoomIncluded)}
+                    >
+                      {isEntireRoomIncluded ? `✓ ${r.name}` : `+ ${r.name}`}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block', marginBottom: 8 }}>
+                INDIVIDUAL RELAY TARGET STATES:
               </small>
 
-              {rooms.length === 0 ? (
-                <div style={{ padding: '22px 14px', textAlign: 'center', color: 'var(--muted)', fontSize: 13, background: 'var(--panel)', borderRadius: 12, border: '1px dashed var(--line)' }}>
-                  No rooms created yet. Add a room above to group your appliances.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
-                  {rooms.map((r) => {
-                    const devCount = devices.filter((d) => d.room_id === r.id).length
-                    return (
-                      <div
-                        key={r.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '10px 14px',
-                          background: 'var(--panel)',
-                          border: '1px solid var(--line)',
-                          borderRadius: 12,
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</div>
-                          <div style={{ color: 'var(--muted)', fontSize: 11 }}>
-                            {devCount} {devCount === 1 ? 'appliance' : 'appliances'} assigned
-                          </div>
-                        </div>
-
-                        <button
-                          style={{
-                            background: 'rgba(239, 68, 68, 0.12)',
-                            color: '#ef4444',
-                            border: '1px solid rgba(239, 68, 68, 0.25)',
-                            padding: '6px 12px',
-                            borderRadius: 8,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => handleDeleteRoom(r.id, r.name)}
-                          title={`Delete ${r.name}`}
-                        >
-                          <Trash2 size={13} />
-                          Delete
-                        </button>
+              <div style={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 8, marginBottom: 16 }}>
+                {rooms.map((r) => {
+                  const roomDevs = devices.filter((d) => d.room_id === r.id)
+                  if (!roomDevs.length) return null
+                  return (
+                    <div key={r.id} style={{ background: 'var(--panel-subtle)', borderRadius: 12, padding: 10 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-light)' }}>{r.name}</span>
+                        <small style={{ color: 'var(--muted)' }}>{roomDevs.length} devices</small>
                       </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
 
-            <div className="sheet-actions" style={{ marginTop: 22 }}>
-              <button className="btn-secondary" style={{ width: '100%' }} onClick={() => setShowRoomConfig(false)}>
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 2. Add / Edit Device Sheet */}
-      {showDeviceModal && (
-        <div className="bottom-sheet-backdrop" onClick={() => setShowDeviceModal(false)}>
-          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <div className="sheet-head">
-              <h3>{editingDevice ? 'Edit Appliance' : 'Add Appliance'}</h3>
-              <button onClick={() => setShowDeviceModal(false)}><X size={18} /></button>
-            </div>
-
-            <input
-              className="sheet-input"
-              autoFocus
-              value={devName}
-              onChange={(e) => setDevName(e.target.value)}
-              placeholder="Device Name (e.g. Bedside Light)"
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Type</small>
-                <select className="sheet-input" value={devKind} onChange={(e) => setDevKind(e.target.value)}>
-                  <option value="light">Light</option>
-                  <option value="fan">Fan</option>
-                  <option value="ac">Air Conditioner</option>
-                  <option value="socket">Socket</option>
-                </select>
-              </div>
-              <div>
-                <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Relay Channel</small>
-                <select className="sheet-input" value={devChannel} onChange={(e) => setDevChannel(Number(e.target.value))}>
-                  {[1, 2, 3, 4, 5, 6].map((ch) => (
-                    <option key={ch} value={ch}>CH {ch}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Room</small>
-                <select
-                  className="sheet-input"
-                  value={devRoomId ?? ''}
-                  onChange={(e) => setDevRoomId(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">None (Unassigned)</option>
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>{r.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <small style={{ color: 'var(--muted)', fontSize: 10, display: 'block', marginBottom: 4 }}>Node</small>
-                <select className="sheet-input" value={devNodeId} onChange={(e) => setDevNodeId(e.target.value)}>
-                  <option value="aiota-living">aiota-living (ESP32-S3)</option>
-                  <option value="aiota-node-2">aiota-node-2</option>
-                  <option value="custom">custom</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="sheet-actions">
-              {editingDevice ? (
-                <>
-                  <button className="btn-secondary" style={{ color: 'var(--red)' }} onClick={() => handleDeleteDevice(editingDevice.id, editingDevice.name)}>
-                    Delete
-                  </button>
-                  <button className="btn-primary" onClick={handleSaveDevice}>
-                    Save Changes
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button className="btn-secondary" onClick={() => setShowDeviceModal(false)}>Cancel</button>
-                  <button className="btn-primary" onClick={handleSaveDevice}>Add Device</button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Create / Configure Scene Sheet (With Add/Remove Rooms options) */}
-      {showAddScene && (
-        <div className="bottom-sheet-backdrop" onClick={() => setShowAddScene(false)}>
-          <div className="bottom-sheet" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <div className="sheet-head">
-              <h3>{editingScene ? `Configure Scene: ${editingScene.name}` : 'Create Custom Scene'}</h3>
-              <button onClick={() => setShowAddScene(false)}><X size={18} /></button>
-            </div>
-
-            <input
-              className="sheet-input"
-              autoFocus
-              value={sceneName}
-              onChange={(e) => setSceneName(e.target.value)}
-              placeholder="Scene Name (e.g. Movie Night)"
-            />
-
-            <input
-              className="sheet-input"
-              value={sceneDesc}
-              onChange={(e) => setSceneDesc(e.target.value)}
-              placeholder="Description (optional)"
-            />
-
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-              {['Sun', 'Moon', 'Power', 'Zap', 'Bot'].map((ic) => {
-                const SIcon = sceneIconFor(ic)
-                return (
-                  <button
-                    key={ic}
-                    className="icon-pill-btn"
-                    style={{
-                      border: sceneIcon === ic ? '1px solid var(--accent)' : '1px solid var(--line)',
-                      color: sceneIcon === ic ? 'var(--accent-light)' : 'var(--muted)'
-                    }}
-                    onClick={() => setSceneIcon(ic)}
-                  >
-                    <SIcon size={16} />
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Quick Room Toggle Pills (Add / Remove entire Rooms) */}
-            <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block', marginBottom: 8 }}>
-              ADD / REMOVE ROOMS IN THIS SCENE:
-            </small>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-              {rooms.map((r) => {
-                const roomDevs = devices.filter((d) => d.room_id === r.id)
-                const isEntireRoomIncluded = roomDevs.length > 0 && roomDevs.every((d) => sceneActions[d.id]?.included)
-                return (
-                  <button
-                    key={r.id}
-                    className={`master-chip ${isEntireRoomIncluded ? 'on' : ''}`}
-                    onClick={() => toggleRoomInScene(r.id, !isEntireRoomIncluded)}
-                  >
-                    {isEntireRoomIncluded ? `✓ ${r.name}` : `+ ${r.name}`}
-                  </button>
-                )
-              })}
-            </div>
-
-            <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block', marginBottom: 8 }}>
-              INDIVIDUAL RELAY TARGET STATES:
-            </small>
-
-            <div style={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 8, marginBottom: 16 }}>
-              {rooms.map((r) => {
-                const roomDevs = devices.filter((d) => d.room_id === r.id)
-                if (!roomDevs.length) return null
-                return (
-                  <div key={r.id} style={{ background: 'var(--panel-subtle)', borderRadius: 12, padding: 10 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-light)' }}>{r.name}</span>
-                      <small style={{ color: 'var(--muted)' }}>{roomDevs.length} devices</small>
-                    </div>
-
-                    <div style={{ display: 'grid', gap: 6 }}>
-                      {roomDevs.map((d) => {
-                        const st = sceneActions[d.id] || { included: false, is_on: true }
-                        return (
-                          <div
-                            key={d.id}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '8px 10px',
-                              background: 'var(--panel)',
-                              borderRadius: 8,
-                            }}
-                          >
-                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer', margin: 0 }}>
-                              <input
-                                type="checkbox"
-                                checked={st.included}
-                                onChange={(e) =>
-                                  setSceneActions((prev) => ({
-                                    ...prev,
-                                    [d.id]: { ...st, included: e.target.checked }
-                                  }))
-                                }
-                              />
-                              <span>{d.name} <small style={{ color: 'var(--muted)' }}>(CH{d.channel})</small></span>
-                            </label>
-
-                            {st.included && (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <small style={{ fontSize: 10, fontWeight: 700, color: st.is_on ? 'var(--green)' : 'var(--muted)' }}>
-                                  {st.is_on ? 'SET ON' : 'SET OFF'}
-                                </small>
-                                <div
-                                  className={`mobile-toggle ${st.is_on ? 'on' : ''}`}
-                                  onClick={() =>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        {roomDevs.map((d) => {
+                          const st = sceneActions[d.id] || { included: false, is_on: true }
+                          return (
+                            <div
+                              key={d.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '8px 10px',
+                                background: 'var(--panel)',
+                                borderRadius: 8,
+                              }}
+                            >
+                              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer', margin: 0 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={st.included}
+                                  onChange={(e) =>
                                     setSceneActions((prev) => ({
                                       ...prev,
-                                      [d.id]: { ...st, is_on: !st.is_on }
+                                      [d.id]: { ...st, included: e.target.checked }
                                     }))
                                   }
-                                >
-                                  <span />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+                                />
+                                <span>{d.name} <small style={{ color: 'var(--muted)' }}>(CH{d.channel})</small></span>
+                              </label>
 
-            <div className="sheet-actions">
-              <button className="btn-secondary" onClick={() => setShowAddScene(false)}>Cancel</button>
-              <button className="btn-primary" onClick={handleSaveScene}>Save Scene</button>
+                              {st.included && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <small style={{ fontSize: 10, fontWeight: 700, color: st.is_on ? 'var(--green)' : 'var(--muted)' }}>
+                                    {st.is_on ? 'SET ON' : 'SET OFF'}
+                                  </small>
+                                  <div
+                                    className={`mobile-toggle ${st.is_on ? 'on' : ''}`}
+                                    onClick={() =>
+                                      setSceneActions((prev) => ({
+                                        ...prev,
+                                        [d.id]: { ...st, is_on: !st.is_on }
+                                      }))
+                                    }
+                                  >
+                                    <span />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="sheet-actions">
+                <button className="btn-secondary" onClick={() => setShowAddScene(false)}>Cancel</button>
+                <button className="btn-primary" onClick={handleSaveScene}>Save Scene</button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Smart Notifications & Alerts Center */}
-      <NotificationsModal
-        open={showNotifications}
-        onClose={() => setShowNotifications(false)}
-        alerts={smartAlerts}
-        activities={activities}
-        onMarkAllRead={() => setSmartAlerts((prev) => prev.map((a) => ({ ...a, read: true })))}
-        onClearAlerts={() => setSmartAlerts([])}
-        securityArmed={isArmed}
-        onToggleSecurityArmed={() => {
-          setIsArmed((v) => {
-            const next = !v
-            localStorage.setItem('aiota-alerts-armed', String(next))
-            return next
-          })
-        }}
-        tempAlertThreshold={tempAlertThreshold}
-        onChangeTempThreshold={(v) => {
-          setTempAlertThreshold(v)
-          localStorage.setItem('aiota-temp-alert', String(v))
-        }}
-        powerAlertThreshold={powerAlertThreshold}
-        onChangePowerThreshold={(v) => {
-          setPowerAlertThreshold(v)
-          localStorage.setItem('aiota-power-alert', String(v))
-        }}
-        pushEnabled={pushEnabled}
-        onEnablePush={async () => {
-          if (typeof Notification === 'undefined') {
-            setError('Browser notifications are unavailable in this browser.')
-            return
-          }
-          const perm = await Notification.requestPermission()
-          const ok = perm === 'granted'
-          setPushEnabled(ok)
-          localStorage.setItem('aiota-push-alerts', String(ok))
-          setToastMsg(ok ? 'Browser push alerts enabled' : 'Push permission denied')
-          setTimeout(() => setToastMsg(''), 2500)
-        }}
-      />
+        {/* Smart Notifications & Alerts Center */}
+        <NotificationsModal
+          open={showNotifications}
+          onClose={() => setShowNotifications(false)}
+          alerts={smartAlerts}
+          activities={activities}
+          onMarkAllRead={() => setSmartAlerts((prev) => prev.map((a) => ({ ...a, read: true })))}
+          onClearAlerts={() => setSmartAlerts([])}
+          securityArmed={isArmed}
+          onToggleSecurityArmed={() => {
+            setIsArmed((v) => {
+              const next = !v
+              localStorage.setItem('aiota-alerts-armed', String(next))
+              return next
+            })
+          }}
+          tempAlertThreshold={tempAlertThreshold}
+          onChangeTempThreshold={(v) => {
+            setTempAlertThreshold(v)
+            localStorage.setItem('aiota-temp-alert', String(v))
+          }}
+          powerAlertThreshold={powerAlertThreshold}
+          onChangePowerThreshold={(v) => {
+            setPowerAlertThreshold(v)
+            localStorage.setItem('aiota-power-alert', String(v))
+          }}
+          pushEnabled={pushEnabled}
+          onEnablePush={async () => {
+            if (typeof Notification === 'undefined') {
+              setError('Browser notifications are unavailable in this browser.')
+              return
+            }
+            const perm = await Notification.requestPermission()
+            const ok = perm === 'granted'
+            setPushEnabled(ok)
+            localStorage.setItem('aiota-push-alerts', String(ok))
+            setToastMsg(ok ? 'Browser push alerts enabled' : 'Push permission denied')
+            setTimeout(() => setToastMsg(''), 2500)
+          }}
+        />
 
-      {/* Google Assistant-Style AI Voice Command */}
-      <GoogleAssistant
-        ref={assistantRef}
-        open={assistantOpen}
-        onOpenChange={setAssistantOpen}
-        currentRoomId={selectedRoomId}
-        onCommandApplied={async (res) => {
-          if (res.navigate_tab) {
-            setTab(res.navigate_tab)
-          }
-          if (res.select_room_id) {
-            setSelectedRoomId(res.select_room_id)
-          }
-          if (res.executed && res.executed.length > 0) {
-            setToastMsg(res.reply)
-            setTimeout(() => setToastMsg(''), 3000)
-            await refresh()
-          }
-        }}
-      />
-    </div>
-  )
+        {/* Google Assistant-Style AI Voice Command */}
+        <GoogleAssistant
+          ref={assistantRef}
+          open={assistantOpen}
+          onOpenChange={setAssistantOpen}
+          currentRoomId={selectedRoomId}
+          onCommandApplied={async (res) => {
+            if (res.navigate_tab) {
+              setTab(res.navigate_tab)
+            }
+            if (res.select_room_id) {
+              setSelectedRoomId(res.select_room_id)
+            }
+            if (res.executed && res.executed.length > 0) {
+              setToastMsg(res.reply)
+              setTimeout(() => setToastMsg(''), 3000)
+              await refresh()
+            }
+          }}
+        />
+      </div>
+      )
 }

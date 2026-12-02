@@ -84,6 +84,11 @@ export const api = {
   // Hardware Nodes & Wi-Fi Scan
   nodes: () => request<NodeStatus[]>('/api/nodes'),
   wifiNetworks: () => request<WifiScanResponse>('/api/nodes/wifi'),
+  connectWifi: (ssid: string) =>
+    request<{ ok: boolean; connected: boolean; ssid: string; ip_address?: string | null; message: string }>(
+      '/api/nodes/wifi/connect',
+      { method: 'POST', body: JSON.stringify({ ssid }) }
+    ),
 
   // AI Voice Assistant
   assistantCommand: (text: string, current_room_id?: number | null) =>
