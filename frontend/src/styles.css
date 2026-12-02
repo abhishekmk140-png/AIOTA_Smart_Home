@@ -2768,9 +2768,12 @@ button {
 .house3d-canvas,
 .device-tile,
 .mobile-toggle span,
-.mobile-bottom-nav,
 .gassist-fab {
   transform: translateZ(0);
+}
+
+.mobile-bottom-nav {
+  transform: translate3d(-50%, 0, 0);
 }
 
 .house3d-canvas {
