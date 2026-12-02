@@ -1,8 +1,7 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Eye, Pause, Play, Radio,
-  RotateCcw, Thermometer, Users, UserCheck
+  Activity, Box, Radio, Thermometer, Users, UserCheck
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -97,18 +96,11 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   wattageMap,
 }: Interactive3DHouseProps) {
   const mountRef = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState(true)
-  const [autoRotate, setAutoRotate] = useState(true)
-  const autoRotateRef = useRef(true)
   const yawRef = useRef(0)
   const targetYawRef = useRef(0)
   const isDraggingRef = useRef(false)
   const dragMovedRef = useRef(false)
   const dragStartXRef = useRef(0)
-
-  useEffect(() => {
-    autoRotateRef.current = autoRotate
-  }, [autoRotate])
 
   const threeRooms = useMemo(() => {
     if (rooms.length >= 3) return rooms.slice(0, 3)
@@ -154,7 +146,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   }, [onSelectRoom, onRoomLightFocus])
 
   useEffect(() => {
-    if (!expanded) return
     const container = mountRef.current
     if (!container) return
 
@@ -702,7 +693,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       const dt = Math.min(0.05, clock.getDelta())
       elapsed += dt
 
-      if (autoRotateRef.current && !isDraggingRef.current) {
+      if (!isDraggingRef.current) {
         targetYawRef.current += dt * 0.38
       }
 
@@ -741,7 +732,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         container.removeChild(domEl)
       }
     }
-  }, [theme, expanded])
+  }, [theme])
 
   // Per-room sensor calibration offsets
   const roomNode = nodes.find((n) => n.room_name?.toLowerCase() === activeRoom.name.toLowerCase())
@@ -768,36 +759,9 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
             </small>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button
-            className="icon-pill-btn"
-            style={{ width: 30, height: 30 }}
-            title={autoRotate ? 'Pause 360° auto-rotation' : 'Resume 360° auto-rotation'}
-            onClick={() => setAutoRotate((v) => !v)}
-          >
-            {autoRotate ? <Pause size={13} /> : <Play size={13} />}
-          </button>
-          <button
-            className="icon-pill-btn"
-            style={{ width: 30, height: 30 }}
-            title="Reset 3D angle"
-            onClick={() => { targetYawRef.current = 0; yawRef.current = 0 }}
-          >
-            <RotateCcw size={13} />
-          </button>
-          <button
-            className="master-chip"
-            style={{ padding: '4px 10px', height: 'auto', fontSize: 11, borderRadius: 8 }}
-            onClick={() => setExpanded((v) => !v)}
-          >
-            <Eye size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            {expanded ? 'Hide 3D' : 'Show 3D'}
-          </button>
-        </div>
       </div>
 
-      {expanded && (
-        <div className="house3d-body">
+      <div className="house3d-body">
           {/* Interactive 3D Floorplan Canvas + Clickable Room Labels */}
           <div className="house3d-stage">
             <div ref={mountRef} className="house3d-canvas" />
@@ -878,7 +842,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
             </div>
           </div>
         </div>
-      )}
     </div>
   )
 })
