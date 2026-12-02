@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, AirVent, Box, Eye, Fan, Lightbulb, Pause, Play, PlugZap, Radio,
-  RotateCcw, Thermometer, Users, UserCheck, Zap
+  Activity, Box, Eye, Pause, Play, Radio,
+  RotateCcw, Thermometer, Users, UserCheck
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -15,7 +15,6 @@ interface Interactive3DHouseProps {
   selectedRoomId: number
   onSelectRoom: (roomId: number) => void
   onRoomLightFocus?: (roomId: number) => void
-  onToggleDevice: (device: Device, explicitState?: boolean) => void
   onToggleRoom: (roomId: number, isOn: boolean) => void
   displayTemp: number
   displayHum: number
@@ -90,7 +89,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   selectedRoomId,
   onSelectRoom,
   onRoomLightFocus,
-  onToggleDevice,
   onToggleRoom,
   displayTemp,
   displayHum,
@@ -877,31 +875,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
                   <b>{roomMotion ? 'Detected' : 'Clear'}</b>
                 </div>
               </div>
-            </div>
-
-            {/* Quick Appliance Switches inside Clicked Room */}
-            <div className="house3d-devices-list">
-              {roomDevices.map((d) => {
-                const Icon = d.kind === 'fan' ? Fan : d.kind === 'ac' ? AirVent : d.kind === 'socket' ? PlugZap : Lightbulb
-                return (
-                  <button
-                    key={d.id}
-                    className={`house3d-device-btn ${d.is_on ? 'on' : ''}`}
-                    onClick={() => onToggleDevice(d)}
-                  >
-                    <Icon size={14} />
-                    <span className="house3d-dev-name">{d.name}</span>
-                    <span className="house3d-dev-state">
-                      <Zap size={10} /> {d.is_on ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-                )
-              })}
-              {roomDevices.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--muted)', padding: '6px 0' }}>
-                  No appliances assigned to this room yet.
-                </div>
-              )}
             </div>
           </div>
         </div>
