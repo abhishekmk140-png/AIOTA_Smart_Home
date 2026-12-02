@@ -2674,12 +2674,91 @@ button {
 }
 
 @media (max-width: 640px) {
+  .app-content-wrapper {
+    padding-bottom: 108px !important;
+  }
+
+  .top-icons {
+    gap: 6px;
+  }
+
+  .icon-pill-btn {
+    width: 34px;
+    height: 34px;
+  }
+
   .house3d-wrapper {
     margin: 6px 16px 12px;
     padding: 12px;
+    border-radius: 16px;
   }
+
+  .house3d-stage {
+    min-height: 215px;
+  }
+
+  .house3d-canvas {
+    height: 215px;
+  }
+
+  .house3d-room-overlay {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    gap: 4px;
+  }
+
+  .house3d-room-chip {
+    font-size: 9.5px;
+    padding: 5px 5px;
+    gap: 3px;
+    border-radius: 8px;
+  }
+
+  .house3d-chip-num {
+    width: 14px;
+    height: 14px;
+    font-size: 9px;
+  }
+
+  .house3d-devices-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    max-height: 128px;
+  }
+
+  .house3d-device-btn {
+    width: 100%;
+    justify-content: space-between;
+    padding: 7px 8px;
+  }
+
+  .room-filter-bar {
+    padding: 8px 16px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .analytics-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
   .calc-summary-row {
     grid-template-columns: 1fr;
+  }
+
+  .gassist-fab {
+    right: 14px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    width: 50px;
+    height: 50px;
+  }
+
+  .gassist-fab-core {
+    width: 42px;
+    height: 42px;
   }
 }
 
