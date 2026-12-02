@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
   Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
@@ -15,6 +15,62 @@ import { DeviceTimersCard, type DeviceTimerItem } from './DeviceTimersCard'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'analytics' | 'settings'
+
+const WATTAGE: Record<string, number> = { light: 15, fan: 65, ac: 1400, socket: 120 }
+const KIND_ORDER: Record<string, number> = { light: 0, fan: 1, ac: 2, socket: 3 }
+
+const LiveHeaderGreeting = memo(function LiveHeaderGreeting({
+  activeCount,
+  totalDevices,
+  onlineNodes,
+}: {
+  activeCount: number
+  totalDevices: number
+  onlineNodes: number
+}) {
+  const [currentTime, setCurrentTime] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const hr = currentTime.getHours()
+  const greeting =
+    hr >= 5 && hr < 12
+      ? { title: 'Good morning', isNight: false, sub: 'Control and monitor your smart home' }
+      : hr >= 12 && hr < 17
+        ? { title: 'Good afternoon', isNight: false, sub: 'Control and monitor your smart home' }
+        : { title: 'Good evening', isNight: true, sub: 'Control and monitor your smart home' }
+
+  const dayName = currentTime.toLocaleDateString('en-US', { weekday: 'long' })
+  const dateStr = currentTime.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  const timeStr = currentTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
+
+  return (
+    <div className="user-greeting">
+      <div className="greeting-text">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h2>{greeting.title}</h2>
+          <span className={`greeting-icon ${greeting.isNight ? 'is-moon' : 'is-sun'}`}>
+            {greeting.isNight ? <Moon size={20} /> : <Sun size={20} />}
+          </span>
+        </div>
+        <div className="greeting-datetime">
+          <span className="datetime-day">{dayName}</span>
+          <span className="datetime-sep">·</span>
+          <span className="datetime-date">{dateStr}</span>
+          <span className="datetime-sep">·</span>
+          <span className="datetime-time">{timeStr}</span>
+        </div>
+        <p>{greeting.sub} · {activeCount} of {totalDevices} appliances active</p>
+      </div>
+      <div className="node-pulse-badge">
+        <span className="node-pulse-dot" />
+        <span>{onlineNodes || 3} Nodes Live</span>
+      </div>
+    </div>
+  )
+})
 
 const iconFor = (kind: string) =>
   kind === 'fan' ? Fan : kind === 'ac' ? AirVent : kind === 'socket' ? PlugZap : Lightbulb
@@ -242,7 +298,6 @@ export default function App() {
   const onlineNodes = nodes.filter((n) => n.online).length
 
   // Live Power & Climate calculations
-  const WATTAGE: Record<string, number> = { light: 15, fan: 65, ac: 1400, socket: 120 }
   const liveWatts = devices.reduce((sum, d) => (d.is_on ? sum + (WATTAGE[d.kind] || 30) : sum), 12)
   const todayKwh = latest?.energy_kwh ?? (liveWatts * 0.018)
   const displayAqi = latest?.air_quality != null ? Math.round(latest.air_quality) : 32
@@ -324,58 +379,42 @@ export default function App() {
 
   const unreadAlertCount = smartAlerts.filter((a) => !a.read).length
 
-  const KIND_ORDER: Record<string, number> = { light: 0, fan: 1, ac: 2, socket: 3 }
-  const filteredDevices = devices
-    .filter((d) => d.room_id === selectedRoomId)
-    .slice()
-    .sort((a, b) => {
-      const ka = KIND_ORDER[a.kind] ?? 9
-      const kb = KIND_ORDER[b.kind] ?? 9
-      return ka !== kb ? ka - kb : a.channel - b.channel
-    })
+  const filteredDevices = useMemo(
+    () =>
+      devices
+        .filter((d) => d.room_id === selectedRoomId)
+        .slice()
+        .sort((a, b) => {
+          const ka = KIND_ORDER[a.kind] ?? 9
+          const kb = KIND_ORDER[b.kind] ?? 9
+          return ka !== kb ? ka - kb : a.channel - b.channel
+        }),
+    [devices, selectedRoomId]
+  )
 
-  const [currentTime, setCurrentTime] = useState(new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000)
-    return () => clearInterval(timer)
+  const handleSelectTab = useCallback((newTab: Tab) => {
+    setTab(newTab)
   }, [])
 
-  const hr = currentTime.getHours()
-  const greeting =
-    hr >= 5 && hr < 12
-      ? { title: 'Good morning', isNight: false, sub: 'Control and monitor your smart home' }
-      : hr >= 12 && hr < 17
-        ? { title: 'Good afternoon', isNight: false, sub: 'Control and monitor your smart home' }
-        : { title: 'Good evening', isNight: true, sub: 'Control and monitor your smart home' }
-
-  const dayName = currentTime.toLocaleDateString('en-US', { weekday: 'long' })
-  const dateStr = currentTime.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  const timeStr = currentTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
-
-  function handleSelectTab(newTab: Tab) {
-    setTab(newTab)
-  }
-
   // 1. Instant Optimistic Toggle (0ms visual latency) - Synced per room node
-  async function toggle(d: Device, explicitState?: boolean) {
+  const toggle = useCallback(async (d: Device, explicitState?: boolean) => {
     const nextState = explicitState !== undefined ? explicitState : !d.is_on
     const normName = d.name.trim().toLowerCase()
 
     // Find all appliances sharing the exact same channel OR name in this particular room node
-    const matchingPeerIds = devices
-      .filter((item) =>
-        (item.channel === d.channel || item.name.trim().toLowerCase() === normName) &&
-        item.room_id === d.room_id &&
-        item.node_id === d.node_id
-      )
-      .map((item) => item.id)
-
-    // Instant update across all matching channels in this particular room
-    setDevices((prev) =>
-      prev.map((item) =>
+    let matchingPeerIds: number[] = []
+    setDevices((prev) => {
+      matchingPeerIds = prev
+        .filter((item) =>
+          (item.channel === d.channel || item.name.trim().toLowerCase() === normName) &&
+          item.room_id === d.room_id &&
+          item.node_id === d.node_id
+        )
+        .map((item) => item.id)
+      return prev.map((item) =>
         matchingPeerIds.includes(item.id) ? { ...item, is_on: nextState } : item
       )
-    )
+    })
 
     try {
       await api.toggle(d.id, nextState)
@@ -388,10 +427,10 @@ export default function App() {
       )
       setError('Relay command failed')
     }
-  }
+  }, [])
 
   // 2. Room Master Toggle (Instant update)
-  async function handleToggleRoom(roomId: number, isOn: boolean) {
+  const handleToggleRoom = useCallback(async (roomId: number, isOn: boolean) => {
     setDevices((prev) =>
       prev.map((item) => (item.room_id === roomId ? { ...item, is_on: isOn } : item))
     )
@@ -404,32 +443,32 @@ export default function App() {
       setError('Failed to switch all room devices')
       refresh()
     }
-  }
+  }, [])
 
   // 2b. Click Room in 3D House: turn clicked room's LED bulbs ON and turn other rooms' LED bulbs OFF
-  async function handleRoomLightFocus(targetRoomId: number) {
+  const handleRoomLightFocus = useCallback(async (targetRoomId: number) => {
     setSelectedRoomId(targetRoomId)
     const isRealLight = (d: Device) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
-    const updates = devices
-      .filter((d) => isRealLight(d))
-      .map((d) => ({ device: d, desired: d.room_id === targetRoomId }))
-      .filter((u) => u.device.is_on !== u.desired)
+    let changed: { device: Device; desired: boolean }[] = []
 
-    if (updates.length === 0) return
-
-    const desiredById = new Map(updates.map((u) => [u.device.id, u.desired]))
-    setDevices((prev) =>
-      prev.map((d) => (desiredById.has(d.id) ? { ...d, is_on: desiredById.get(d.id)! } : d))
-    )
+    setDevices((prev) => {
+      changed = prev
+        .filter((d) => isRealLight(d))
+        .map((d) => ({ device: d, desired: d.room_id === targetRoomId }))
+        .filter((u) => u.device.is_on !== u.desired)
+      if (changed.length === 0) return prev
+      const desiredById = new Map(changed.map((u) => [u.device.id, u.desired]))
+      return prev.map((d) => (desiredById.has(d.id) ? { ...d, is_on: desiredById.get(d.id)! } : d))
+    })
 
     const seenTransport = new Set<string>()
-    for (const { device, desired } of updates) {
+    for (const { device, desired } of changed) {
       const key = `${device.node_id}:${device.room_id}:${device.channel}`
       if (seenTransport.has(key)) continue
       seenTransport.add(key)
       api.toggle(device.id, desired).catch(() => { })
     }
-  }
+  }, [])
 
   // 3. Scene Apply (Instant update)
   async function handleApplyScene(sceneId: number) {
@@ -777,28 +816,11 @@ export default function App() {
             </div>
           </div>
 
-          <div className="user-greeting">
-            <div className="greeting-text">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <h2>{greeting.title}</h2>
-                <span className={`greeting-icon ${greeting.isNight ? 'is-moon' : 'is-sun'}`}>
-                  {greeting.isNight ? <Moon size={20} /> : <Sun size={20} />}
-                </span>
-              </div>
-              <div className="greeting-datetime">
-                <span className="datetime-day">{dayName}</span>
-                <span className="datetime-sep">·</span>
-                <span className="datetime-date">{dateStr}</span>
-                <span className="datetime-sep">·</span>
-                <span className="datetime-time">{timeStr}</span>
-              </div>
-              <p>{greeting.sub} · {activeCount} of {devices.length} appliances active</p>
-            </div>
-            <div className="node-pulse-badge">
-              <span className="node-pulse-dot" />
-              <span>{onlineNodes || 3} Nodes Live</span>
-            </div>
-          </div>
+          <LiveHeaderGreeting
+            activeCount={activeCount}
+            totalDevices={devices.length}
+            onlineNodes={onlineNodes}
+          />
         </div>
       </header>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
   Activity, AirVent, Box, Eye, Fan, Lightbulb, Pause, Play, PlugZap, Radio,
@@ -34,6 +34,8 @@ interface RoomMeshHandles {
   acStreams: THREE.Mesh[]
   acLedMat: THREE.MeshBasicMaterial
   pointLight: THREE.PointLight
+  fanSpeed: number
+  hasAcOn: boolean
 }
 
 function createWoodPlankTexture(): THREE.CanvasTexture {
@@ -80,7 +82,7 @@ function createTileTexture(): THREE.CanvasTexture {
   return tex
 }
 
-export function Interactive3DHouse({
+export const Interactive3DHouse = memo(function Interactive3DHouse({
   theme,
   rooms,
   devices,
@@ -131,17 +133,21 @@ export function Interactive3DHouse({
   const selectedIdRef = useRef(selectedRoomId)
   const onSelectRoomRef = useRef(onSelectRoom)
   const onRoomLightFocusRef = useRef(onRoomLightFocus)
+  const syncVisualsRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     roomsRef.current = threeRooms
+    syncVisualsRef.current()
   }, [threeRooms])
 
   useEffect(() => {
     devicesRef.current = devices
+    syncVisualsRef.current()
   }, [devices])
 
   useEffect(() => {
     selectedIdRef.current = selectedRoomId
+    syncVisualsRef.current()
   }, [selectedRoomId])
 
   useEffect(() => {
@@ -155,29 +161,40 @@ export function Interactive3DHouse({
     if (!container) return
 
     const isDark = theme === 'dark'
+    const isMobileGpu =
+      window.innerWidth <= 820 ||
+      (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(isDark ? 0x0b1220 : 0xf1f5f9)
 
     const width = Math.max(280, container.clientWidth)
-    const height = Math.max(240, container.clientHeight)
+    const height = Math.max(215, container.clientHeight)
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 90)
     // High-angle architectural floorplan perspective matching reference render
     camera.position.set(0, 12.6, 13.8)
     camera.lookAt(0, 0.4, 0.2)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    })
     renderer.setSize(width, height)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.setPixelRatio(isMobileGpu ? Math.min(window.devicePixelRatio, 1.3) : Math.min(window.devicePixelRatio, 2))
+    renderer.shadowMap.enabled = !isMobileGpu
+    if (!isMobileGpu) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    }
     container.appendChild(renderer.domElement)
 
     // Lighting
-    scene.add(new THREE.AmbientLight(0xffffff, isDark ? 1.15 : 1.55))
-    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.5)
+    scene.add(new THREE.AmbientLight(0xffffff, isDark ? 1.25 : 1.6))
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45)
     sunLight.position.set(8, 18, 11)
-    sunLight.castShadow = true
-    sunLight.shadow.mapSize.set(1024, 1024)
+    if (!isMobileGpu) {
+      sunLight.castShadow = true
+      sunLight.shadow.mapSize.set(1024, 1024)
+    }
     scene.add(sunLight)
 
     const houseGroup = new THREE.Group()
@@ -565,6 +582,8 @@ export function Interactive3DHouse({
         acStreams,
         acLedMat,
         pointLight: pLight,
+        fanSpeed: 2.2,
+        hasAcOn: false,
       })
     })
 
@@ -628,23 +647,10 @@ export function Interactive3DHouse({
     }
     window.addEventListener('resize', onResize)
 
-    let rafId = 0
-    const clock = new THREE.Clock()
-    let elapsed = 0
-
-    const animate = () => {
-      rafId = requestAnimationFrame(animate)
-      const dt = Math.min(0.05, clock.getDelta())
-      elapsed += dt
-
-      if (autoRotateRef.current && !isDraggingRef.current) {
-        targetYawRef.current += dt * 0.38
-      }
-
-      yawRef.current += (targetYawRef.current - yawRef.current) * 0.1
-      houseGroup.rotation.y = yawRef.current
-
-      roomHandles.forEach((rh, idx) => {
+    // Sync lights, highlights & fan speeds ONLY when React device/room state updates (0 overhead in rAF loop)
+    const syncRoomVisuals = () => {
+      for (let idx = 0; idx < roomHandles.length; idx++) {
+        const rh = roomHandles[idx]
         const currentRoomObj = roomsRef.current[idx]
         const roomId = currentRoomObj?.id ?? rh.roomId
         const isSelected = roomId === selectedIdRef.current
@@ -658,7 +664,8 @@ export function Interactive3DHouse({
         const hasAcOn = roomDevs.some((d) => d.kind === 'ac' && d.is_on)
 
         rh.padMat.opacity = isSelected ? 0.22 : 0.03
-        rh.bulbMats.forEach((bMat, bIdx) => {
+        for (let bIdx = 0; bIdx < rh.bulbMats.length; bIdx++) {
+          const bMat = rh.bulbMats[bIdx]
           const bulbOn = lightDevs[bIdx] ? lightDevs[bIdx].is_on : hasAnyLightOn
           if (bulbOn) {
             bMat.color.setHex(0xfef9c3)
@@ -671,28 +678,59 @@ export function Interactive3DHouse({
             bMat.emissiveIntensity = 0
             if (rh.bulbHalos[bIdx]) rh.bulbHalos[bIdx].visible = false
           }
-        })
+        }
         rh.pointLight.intensity = hasAnyLightOn ? 2.5 : isSelected ? 0.45 : 0.15
-
-        const fanSpeed = hasFansOn ? 10.5 : 2.2
-        rh.fanRotors.forEach((r) => {
-          r.rotation.y += dt * fanSpeed
-        })
-
+        rh.fanSpeed = hasFansOn ? 10.5 : 2.2
+        rh.hasAcOn = hasAcOn
         rh.acLedMat.color.setHex(hasAcOn ? 0x22d3ee : 0x475569)
-        rh.acStreams.forEach((st, sIdx) => {
-          st.visible = hasAcOn
-          if (hasAcOn) {
-            st.position.y = 1.45 - ((elapsed * 0.9 + sIdx * 0.35) % 0.65)
+        for (let sIdx = 0; sIdx < rh.acStreams.length; sIdx++) {
+          rh.acStreams[sIdx].visible = hasAcOn
+        }
+      }
+    }
+    syncVisualsRef.current = syncRoomVisuals
+    syncRoomVisuals()
+
+    let rafId = 0
+    const clock = new THREE.Clock()
+    let elapsed = 0
+
+    const animate = () => {
+      rafId = requestAnimationFrame(animate)
+      if (document.hidden) {
+        clock.getDelta()
+        return
+      }
+      const dt = Math.min(0.05, clock.getDelta())
+      elapsed += dt
+
+      if (autoRotateRef.current && !isDraggingRef.current) {
+        targetYawRef.current += dt * 0.38
+      }
+
+      yawRef.current += (targetYawRef.current - yawRef.current) * 0.1
+      houseGroup.rotation.y = yawRef.current
+
+      for (let idx = 0; idx < roomHandles.length; idx++) {
+        const rh = roomHandles[idx]
+        const rotors = rh.fanRotors
+        for (let rIdx = 0; rIdx < rotors.length; rIdx++) {
+          rotors[rIdx].rotation.y += dt * rh.fanSpeed
+        }
+        if (rh.hasAcOn) {
+          const streams = rh.acStreams
+          for (let sIdx = 0; sIdx < streams.length; sIdx++) {
+            streams[sIdx].position.y = 1.45 - ((elapsed * 0.9 + sIdx * 0.35) % 0.65)
           }
-        })
-      })
+        }
+      }
 
       renderer.render(scene, camera)
     }
     animate()
 
     return () => {
+      syncVisualsRef.current = () => {}
       cancelAnimationFrame(rafId)
       domEl.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
@@ -870,4 +908,4 @@ export function Interactive3DHouse({
       )}
     </div>
   )
-}
+})
