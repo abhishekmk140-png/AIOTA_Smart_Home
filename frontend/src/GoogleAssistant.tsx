@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { CheckCircle2, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react'
 import { api } from './api'
 import type { AssistantResponse } from './types'
@@ -15,12 +15,16 @@ type SpeechRecognitionInstance = {
   lang: string
   continuous: boolean
   interimResults: boolean
-  onresult: ((event: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
+  onresult: ((event: { resultIndex?: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
   start: () => void
   stop: () => void
   abort: () => void
+}
+
+export type GoogleAssistantHandle = {
+  openAndListen: () => void
 }
 
 type GoogleAssistantProps = {
@@ -46,17 +50,41 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | nul
   return w.SpeechRecognition || w.webkitSpeechRecognition || null
 }
 
-export function GoogleAssistant({
-  open,
-  onOpenChange,
-  currentRoomId,
-  onCommandApplied,
-}: GoogleAssistantProps) {
+function playAssistantChime(kind: 'start' | 'done') {
+  try {
+    const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
+    const AudioCtx = w.AudioContext || w.webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    if (kind === 'start') {
+      osc.frequency.setValueAtTime(520, now)
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.11)
+    } else {
+      osc.frequency.setValueAtTime(740, now)
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.09)
+    }
+    gain.gain.setValueAtTime(0.06, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.14)
+  } catch { }
+}
+
+export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistantProps>(function GoogleAssistant(
+  { open, onOpenChange, currentRoomId, onCommandApplied },
+  ref
+) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: "Hi! I'm your AIOTA Assistant. Tap the mic or say what you need—lights, fans, AC, scenes, or room status.",
+      text: "Hi! I'm your AIOTA Assistant. Speak naturally to control lights, fans, AC, scenes, or check status.",
       suggestions: DEFAULT_SUGGESTIONS,
     },
   ])
@@ -71,25 +99,61 @@ export function GoogleAssistant({
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
   const wakeRecRef = useRef<SpeechRecognitionInstance | null>(null)
-  const messagesEndRef = useRef<HTMLDivElement | null>(null)
+  const chatListRef = useRef<HTMLDivElement | null>(null)
+  const manualListeningRef = useRef(false)
+  const isSpeakingRef = useRef(false)
+  const restartTimerRef = useRef<number | null>(null)
+  const openRef = useRef(open)
+  openRef.current = open
 
+  // Scroll ONLY inside the chat container (never shift outer viewport/sheet)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const el = chatListRef.current
+    if (el) {
+      el.scrollTop = el.scrollHeight
+    }
   }, [messages, interimText, open])
 
-  function speakReply(text: string) {
-    if (!voiceSpeak || typeof window === 'undefined' || !('speechSynthesis' in window)) return
+  function clearRestartTimer() {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current)
+      restartTimerRef.current = null
+    }
+  }
+
+  function speakReply(text: string, resumeAfterSpeak = false) {
+    if (!voiceSpeak || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      if (resumeAfterSpeak && manualListeningRef.current && openRef.current) {
+        startListening(true)
+      }
+      return
+    }
     try {
+      isSpeakingRef.current = true
       window.speechSynthesis.cancel()
       const utter = new SpeechSynthesisUtterance(text)
       utter.rate = 1.04
       utter.pitch = 1.02
       utter.lang = 'en-US'
+      let finished = false
+      const doneSpeaking = () => {
+        if (finished) return
+        finished = true
+        isSpeakingRef.current = false
+        if (resumeAfterSpeak && manualListeningRef.current && openRef.current) {
+          restartTimerRef.current = window.setTimeout(() => startListening(true), 200)
+        }
+      }
+      utter.onend = doneSpeaking
+      utter.onerror = doneSpeaking
       window.speechSynthesis.speak(utter)
-    } catch { }
+      window.setTimeout(doneSpeaking, Math.min(8000, Math.max(2200, text.length * 80)))
+    } catch {
+      isSpeakingRef.current = false
+    }
   }
 
-  async function submitCommand(raw: string) {
+  async function submitCommand(raw: string, fromVoice = false) {
     const text = raw.trim()
     if (!text || isSending) return
     setInputText('')
@@ -110,7 +174,8 @@ export function GoogleAssistant({
         suggestions: res.suggestions?.length ? res.suggestions : DEFAULT_SUGGESTIONS,
       }
       setMessages((prev) => [...prev, botMsg])
-      speakReply(res.reply)
+      playAssistantChime('done')
+      speakReply(res.reply, fromVoice)
       await onCommandApplied(res)
     } catch {
       const errReply = "I couldn't reach the AIOTA backend right now. Please check your connection."
@@ -118,87 +183,188 @@ export function GoogleAssistant({
         ...prev,
         { id: `e-${Date.now()}`, role: 'assistant', text: errReply, suggestions: DEFAULT_SUGGESTIONS },
       ])
-      speakReply(errReply)
+      speakReply(errReply, false)
     } finally {
       setIsSending(false)
     }
   }
 
-  function stopListening() {
+  function stopListening(disableKeepAlive = true) {
+    if (disableKeepAlive) {
+      manualListeningRef.current = false
+      clearRestartTimer()
+    }
     if (recognitionRef.current) {
-      try { recognitionRef.current.stop() } catch { }
+      const rec = recognitionRef.current
       recognitionRef.current = null
+      rec.onresult = null
+      rec.onerror = null
+      rec.onend = null
+      try { rec.abort() } catch { }
     }
     setIsListening(false)
     setInterimText('')
   }
 
-  function startListening() {
+  function startListening(isResume = false) {
     const Ctor = getSpeechRecognitionCtor()
     if (!Ctor) {
-      setMicError('Voice input requires Chrome, Edge, or Safari. You can still type commands below.')
+      setMicError('Voice input requires Chrome, Edge, or Safari. You can type commands below.')
       return
     }
+
+    clearRestartTimer()
+    manualListeningRef.current = true
+
+    // Cleanly tear down passive wake-word recognition before taking mic focus
+    let hadWakeActive = false
     if (wakeRecRef.current) {
-      try { wakeRecRef.current.abort() } catch { }
+      hadWakeActive = true
+      const wrec = wakeRecRef.current
       wakeRecRef.current = null
+      wrec.onresult = null
+      wrec.onerror = null
+      wrec.onend = null
+      try { wrec.abort() } catch { }
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+
+    if (recognitionRef.current) {
+      const prev = recognitionRef.current
+      recognitionRef.current = null
+      prev.onresult = null
+      prev.onerror = null
+      prev.onend = null
+      try { prev.abort() } catch { }
+    }
+
+    if (!isResume && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      isSpeakingRef.current = false
       try { window.speechSynthesis.cancel() } catch { }
     }
 
     setMicError('')
-    const rec = new Ctor()
-    rec.lang = 'en-US'
-    rec.continuous = false
-    rec.interimResults = true
 
-    rec.onresult = (event) => {
-      let combined = ''
-      let hasFinal = false
-      for (let i = 0; i < event.results.length; i++) {
-        const res = event.results[i]
-        combined += res[0]?.transcript || ''
-        if (res.isFinal) hasFinal = true
+    const launch = () => {
+      if (!manualListeningRef.current) return
+      const rec = new Ctor()
+      rec.lang = 'en-US'
+      rec.continuous = true
+      rec.interimResults = true
+
+      rec.onresult = (event) => {
+        let interim = ''
+        let finalText = ''
+        const startIdx = event.resultIndex ?? 0
+        for (let i = startIdx; i < event.results.length; i++) {
+          const res = event.results[i]
+          const transcript = res[0]?.transcript || ''
+          if (res.isFinal) {
+            finalText += transcript + ' '
+          } else {
+            interim += transcript
+          }
+        }
+        if (interim.trim()) {
+          setInterimText(interim.trim())
+        }
+        const cleanFinal = finalText.trim()
+        if (cleanFinal) {
+          setInterimText('')
+          // Pause mic briefly during TTS playback so assistant doesn't hear itself
+          if (voiceSpeak && 'speechSynthesis' in window) {
+            stopListening(false)
+          }
+          void submitCommand(cleanFinal, true)
+        }
       }
-      const trimmed = combined.trim()
-      setInterimText(trimmed)
-      if (hasFinal && trimmed) {
-        stopListening()
-        void submitCommand(trimmed)
+
+      rec.onerror = (event) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          manualListeningRef.current = false
+          setIsListening(false)
+          setMicError('Microphone permission blocked. Allow mic access in your browser or type below.')
+          return
+        }
+        if (event.error === 'audio-capture') {
+          manualListeningRef.current = false
+          setIsListening(false)
+          setMicError('No microphone detected on this device. You can type commands below.')
+          return
+        }
+        // Keep listening calmly through transient 'no-speech' / 'network' pauses
+        if (event.error === 'no-speech' && manualListeningRef.current && openRef.current) {
+          setInterimText('')
+          return
+        }
+        if (event.error !== 'aborted') {
+          setMicError(`Voice notice: ${event.error}`)
+        }
+      }
+
+      rec.onend = () => {
+        recognitionRef.current = null
+        // Keep assistant listening continuously while sheet is open & mic wasn't stopped
+        if (manualListeningRef.current && openRef.current && !isSpeakingRef.current) {
+          restartTimerRef.current = window.setTimeout(() => {
+            if (manualListeningRef.current && openRef.current && !isSpeakingRef.current) {
+              startListening(true)
+            }
+          }, 220)
+        } else {
+          setIsListening(false)
+          setInterimText('')
+        }
+      }
+
+      recognitionRef.current = rec
+      try {
+        rec.start()
+        setIsListening(true)
+        if (!isResume) {
+          playAssistantChime('start')
+        }
+      } catch {
+        setIsListening(false)
+        manualListeningRef.current = false
+        setMicError('Could not start microphone listener. Tap the mic button to retry.')
       }
     }
 
-    rec.onerror = (event) => {
-      setIsListening(false)
-      setInterimText('')
-      if (event.error === 'not-allowed') {
-        setMicError('Microphone access was blocked. Allow microphone permission or type below.')
-      } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
-        setMicError(`Voice capture error: ${event.error}`)
-      }
-    }
-
-    rec.onend = () => {
-      setIsListening(false)
-    }
-
-    recognitionRef.current = rec
-    try {
-      rec.start()
-      setIsListening(true)
-    } catch {
-      setIsListening(false)
-      setMicError('Could not start microphone listener.')
+    if (hadWakeActive) {
+      restartTimerRef.current = window.setTimeout(launch, 120)
+    } else {
+      launch()
     }
   }
 
-  // Optional passive Wake-Word listener ("Hey Google" / "Hey AIOTA")
+  function handleOpenAndListen() {
+    onOpenChange(true)
+    if (speechSupported) {
+      startListening(false)
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    openAndListen: handleOpenAndListen,
+  }))
+
+  // Clean up mic cleanly if sheet is closed externally
+  useEffect(() => {
+    if (!open && (isListening || manualListeningRef.current)) {
+      stopListening(true)
+    }
+  }, [open])
+
+  // Optional passive Wake-Word listener ("Hey Google" / "Hey AIOTA") when sheet is closed
   useEffect(() => {
     if (!wakeWordEnabled || open || isListening) {
       if (wakeRecRef.current) {
-        try { wakeRecRef.current.abort() } catch { }
+        const wrec = wakeRecRef.current
         wakeRecRef.current = null
+        wrec.onresult = null
+        wrec.onerror = null
+        wrec.onend = null
+        try { wrec.abort() } catch { }
       }
       return
     }
@@ -207,7 +373,7 @@ export function GoogleAssistant({
 
     let cancelled = false
     const startWakeListener = () => {
-      if (cancelled) return
+      if (cancelled || openRef.current) return
       const rec = new Ctor()
       rec.lang = 'en-US'
       rec.continuous = true
@@ -217,26 +383,30 @@ export function GoogleAssistant({
           const phrase = (event.results[i][0]?.transcript || '').toLowerCase()
           const wakeMatch = /\b(hey|ok|okay)\s+(google|aiota)\b(.*)$/i.exec(phrase)
           if (wakeMatch) {
+            rec.onend = null
+            rec.onerror = null
+            rec.onresult = null
             try { rec.abort() } catch { }
             wakeRecRef.current = null
             onOpenChange(true)
             const trailing = (wakeMatch[3] || '').trim()
             if (event.results[i].isFinal && trailing.length > 2) {
-              void submitCommand(trailing)
+              manualListeningRef.current = true
+              void submitCommand(trailing, true)
             } else {
-              window.setTimeout(() => startListening(), 220)
+              window.setTimeout(() => startListening(false), 160)
             }
             return
           }
         }
       }
       rec.onend = () => {
-        if (!cancelled) {
+        if (!cancelled && !openRef.current) {
           window.setTimeout(startWakeListener, 700)
         }
       }
       rec.onerror = () => {
-        if (!cancelled) {
+        if (!cancelled && !openRef.current) {
           window.setTimeout(startWakeListener, 1500)
         }
       }
@@ -248,25 +418,22 @@ export function GoogleAssistant({
     return () => {
       cancelled = true
       if (wakeRecRef.current) {
-        try { wakeRecRef.current.abort() } catch { }
+        const wrec = wakeRecRef.current
         wakeRecRef.current = null
+        wrec.onresult = null
+        wrec.onerror = null
+        wrec.onend = null
+        try { wrec.abort() } catch { }
       }
     }
   }, [wakeWordEnabled, open, isListening])
-
-  function handleFabClick() {
-    onOpenChange(true)
-    if (speechSupported) {
-      window.setTimeout(() => startListening(), 140)
-    }
-  }
 
   return (
     <>
       {/* Floating Google-Assistant Style 4-Color Voice FAB */}
       <button
         className={`gassist-fab ${isListening ? 'is-listening' : ''} ${wakeWordEnabled ? 'wake-active' : ''}`}
-        onClick={handleFabClick}
+        onClick={handleOpenAndListen}
         title={wakeWordEnabled ? 'AI Voice Assistant (Hey Google / Hey AIOTA active)' : 'Ask AI Voice Assistant'}
       >
         <span className="gassist-fab-ring" />
@@ -280,7 +447,7 @@ export function GoogleAssistant({
         <div
           className="bottom-sheet-backdrop"
           onClick={() => {
-            stopListening()
+            stopListening(true)
             onOpenChange(false)
           }}
         >
@@ -299,7 +466,11 @@ export function GoogleAssistant({
                 <div>
                   <h3 style={{ margin: 0, fontSize: 16 }}>AIOTA Assistant</h3>
                   <small style={{ color: 'var(--muted)', fontSize: 11 }}>
-                    {isListening ? 'Listening... Speak a command' : isSending ? 'Thinking...' : 'Google Assistant-style Voice Control'}
+                    {isListening
+                      ? 'Listening... Speak a command'
+                      : isSending
+                        ? 'Thinking...'
+                        : 'Tap mic below or type a command'}
                   </small>
                 </div>
               </div>
@@ -313,6 +484,7 @@ export function GoogleAssistant({
                     setVoiceSpeak(next)
                     localStorage.setItem('aiota-voice-tts', String(next))
                     if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                      isSpeakingRef.current = false
                       window.speechSynthesis.cancel()
                     }
                   }}
@@ -336,7 +508,7 @@ export function GoogleAssistant({
                 <button
                   className="icon-pill-btn"
                   onClick={() => {
-                    stopListening()
+                    stopListening(true)
                     onOpenChange(false)
                   }}
                 >
@@ -355,13 +527,13 @@ export function GoogleAssistant({
             </div>
 
             {micError && (
-              <div className="mobile-alert info" style={{ margin: '6px 0 8px' }}>
+              <div className="mobile-alert info" style={{ margin: '0 0 8px' }}>
                 <span>{micError}</span>
               </div>
             )}
 
             {/* Chat Transcript */}
-            <div className="gassist-chat-list">
+            <div className="gassist-chat-list" ref={chatListRef}>
               {messages.map((m) => (
                 <div key={m.id} className={`gassist-msg-row ${m.role}`}>
                   <div className={`gassist-bubble ${m.role}`}>
@@ -382,7 +554,7 @@ export function GoogleAssistant({
                         <button
                           key={s}
                           className="gassist-suggestion-chip"
-                          onClick={() => void submitCommand(s)}
+                          onClick={() => void submitCommand(s, false)}
                         >
                           {s}
                         </button>
@@ -399,14 +571,13 @@ export function GoogleAssistant({
                   </div>
                 </div>
               )}
-              <div ref={messagesEndRef} />
             </div>
 
             {/* Bottom Controls: Google Mic + Text Fallback */}
             <div className="gassist-composer">
               <button
                 className={`gassist-mic-btn ${isListening ? 'listening' : ''}`}
-                onClick={() => (isListening ? stopListening() : startListening())}
+                onClick={() => (isListening ? stopListening(true) : startListening(false))}
                 title={isListening ? 'Stop listening' : 'Tap to speak'}
               >
                 {isListening ? <MicOff size={18} /> : <Mic size={18} />}
@@ -417,15 +588,15 @@ export function GoogleAssistant({
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') void submitCommand(inputText)
+                  if (e.key === 'Enter') void submitCommand(inputText, false)
                 }}
-                placeholder='Ask anything or say "Turn on Conference lights"...'
+                placeholder='Ask anything or say "Turn on lights"...'
               />
               <button
                 className="btn-primary"
                 style={{ padding: '10px 14px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
                 disabled={!inputText.trim() || isSending}
-                onClick={() => void submitCommand(inputText)}
+                onClick={() => void submitCommand(inputText, false)}
               >
                 <Send size={15} />
               </button>
@@ -435,4 +606,4 @@ export function GoogleAssistant({
       )}
     </>
   )
-}
+})

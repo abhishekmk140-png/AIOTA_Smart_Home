@@ -2074,6 +2074,7 @@ button {
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
+  flex-shrink: 0;
 }
 
 .gassist-brand {
@@ -2125,6 +2126,7 @@ button {
   gap: 8px;
   height: 28px;
   margin-bottom: 10px;
+  flex-shrink: 0;
 }
 
 .gwave {
@@ -2255,6 +2257,7 @@ button {
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
+  flex-shrink: 0;
 }
 
 .gassist-mic-btn {

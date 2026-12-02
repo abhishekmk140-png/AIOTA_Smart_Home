@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
   Layers, Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
@@ -11,7 +11,7 @@ import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStat
 import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import { Live3DHomeBackground } from './Live3DHomeBackground'
 import { LiveEnergyMeter } from './LiveEnergyMeter'
-import { GoogleAssistant } from './GoogleAssistant'
+import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'energy' | 'settings'
@@ -46,6 +46,7 @@ export default function App() {
   const [showDeviceModal, setShowDeviceModal] = useState(false)
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const assistantRef = useRef<GoogleAssistantHandle | null>(null)
 
   // Forms state
   const [roomName, setRoomName] = useState('')
@@ -624,7 +625,7 @@ export default function App() {
               <button
                 className={`icon-pill-btn ${assistantOpen ? 'active' : ''}`}
                 title="AI Voice Assistant (Google Assistant style)"
-                onClick={() => setAssistantOpen(true)}
+                onClick={() => assistantRef.current?.openAndListen()}
               >
                 <Mic size={17} color="#60a5fa" />
               </button>
@@ -1816,6 +1817,7 @@ export default function App() {
 
       {/* Google Assistant-Style AI Voice Command */}
       <GoogleAssistant
+        ref={assistantRef}
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
         currentRoomId={selectedRoomId}
