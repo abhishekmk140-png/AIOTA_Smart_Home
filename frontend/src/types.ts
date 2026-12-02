@@ -77,3 +77,25 @@ export type AssistantResponse = {
   select_room_id?: number | null
   suggestions: string[]
 }
+
+export type WifiNetworkInfo = {
+  ssid: string
+  signal: number | null
+  authentication: string
+  band: string | null
+  channel: number | null
+  connected: boolean
+  in_range: boolean
+  saved: boolean
+}
+
+export type WifiScanResponse = {
+  connected: {
+    ssid: string | null
+    ip_address: string | null
+    signal: number | null
+    band: string | null
+    authentication: string | null
+  }
+  networks: WifiNetworkInfo[]
+}

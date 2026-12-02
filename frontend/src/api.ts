@@ -1,4 +1,4 @@
-import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse } from './types'
+import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse, WifiScanResponse } from './types'
 
 export const DEFAULT_REMOTE_BACKEND = 'https://administrators-bind-anderson-messaging.trycloudflare.com'
 
@@ -81,8 +81,9 @@ export const api = {
   applyScene: (id: number) => request<Scene>(`/api/automations/scenes/${id}/apply`, { method: 'POST' }),
   deleteScene: (id: number) => request<void>(`/api/automations/scenes/${id}`, { method: 'DELETE' }),
 
-  // Hardware Nodes
+  // Hardware Nodes & Wi-Fi Scan
   nodes: () => request<NodeStatus[]>('/api/nodes'),
+  wifiNetworks: () => request<WifiScanResponse>('/api/nodes/wifi'),
 
   // AI Voice Assistant
   assistantCommand: (text: string, current_room_id?: number | null) =>

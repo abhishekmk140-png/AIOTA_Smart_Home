@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power,
+  Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power,
   Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
-import type { Room, Device, Telemetry, Activity, Scene, NodeStatus } from './types'
+import type { Room, Device, Telemetry, Activity, Scene, NodeStatus, WifiNetworkInfo } from './types'
 import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
 import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
@@ -137,7 +137,9 @@ export default function App() {
   // Settings Wi-Fi & Host state
   const [wifiSsid, setWifiSsid] = useState('Airtel_AIOTA.tech')
   const [wifiPassword, setWifiPassword] = useState('')
-  const [wifiStatus, setWifiStatus] = useState('Connected (192.168.1.10)')
+  const [wifiStatus, setWifiStatus] = useState('Connected (192.168.1.11)')
+  const [wifiNetworks, setWifiNetworks] = useState<WifiNetworkInfo[]>([])
+  const [isScanningWifi, setIsScanningWifi] = useState(false)
   const [apiHostInput, setApiHostInput] = useState(() => {
     let saved = localStorage.getItem('aiota-backend-url')
     if (saved && saved.includes('trycloudflare.com') && saved !== DEFAULT_REMOTE_BACKEND) {
@@ -206,6 +208,29 @@ export default function App() {
     const id = setInterval(refresh, 20000)
     return () => clearInterval(id)
   }, [])
+
+  const scanWifiNetworks = useCallback(async () => {
+    setIsScanningWifi(true)
+    try {
+      const res = await api.wifiNetworks()
+      setWifiNetworks(res.networks || [])
+      if (res.connected?.ssid) {
+        const ip = res.connected.ip_address || '192.168.1.11'
+        const sig = res.connected.signal != null ? ` · ${res.connected.signal}%` : ''
+        setWifiStatus(`Connected: ${res.connected.ssid} (${ip}${sig})`)
+        setWifiSsid((prev) => prev || res.connected.ssid || '')
+      }
+    } catch {
+      // Keep previous list if offline
+    } finally {
+      setIsScanningWifi(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (tab !== 'settings') return
+    void scanWifiNetworks()
+  }, [tab, scanWifiNetworks])
 
   useEffect(() => {
     if (tab !== 'automation') return
@@ -1116,7 +1141,7 @@ export default function App() {
             <div className="settings-grid">
               {/* Wi-Fi Connection Manager */}
               <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Wifi size={18} color="var(--accent-light)" />
                     <div>
@@ -1129,7 +1154,96 @@ export default function App() {
                   </span>
                 </div>
 
+                {/* Available Networks List */}
                 <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: 0.4 }}>
+                      AVAILABLE NETWORKS ({wifiNetworks.length})
+                    </span>
+                    <button
+                      className="master-chip"
+                      style={{ height: 'auto', padding: '4px 10px', fontSize: 11, gap: 5 }}
+                      onClick={() => void scanWifiNetworks()}
+                      disabled={isScanningWifi}
+                    >
+                      <RefreshCw size={11} style={isScanningWifi ? { animation: 'spin 1s linear infinite' } : undefined} />
+                      {isScanningWifi ? 'Scanning...' : 'Scan'}
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gap: 6, maxHeight: 200, overflowY: 'auto', paddingRight: 2, marginBottom: 10 }}>
+                    {wifiNetworks.map((net) => {
+                      const isSelected = wifiSsid === net.ssid
+                      return (
+                        <button
+                          key={net.ssid}
+                          type="button"
+                          onClick={() => setWifiSsid(net.ssid)}
+                          style={{
+                            width: '100%',
+                            justifyContent: 'space-between',
+                            padding: '8px 10px',
+                            borderRadius: 11,
+                            background: isSelected ? 'var(--accent-glow)' : 'var(--panel-subtle)',
+                            border: `1px solid ${isSelected ? 'var(--accent)' : 'var(--line)'}`,
+                            textAlign: 'left',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <Wifi
+                              size={14}
+                              color={net.connected ? 'var(--green)' : net.in_range ? 'var(--accent-light)' : 'var(--muted)'}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {net.ssid}
+                                </span>
+                                {net.connected && (
+                                  <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'var(--green-glow)', color: 'var(--green)' }}>
+                                    CONNECTED
+                                  </span>
+                                )}
+                                {!net.connected && net.in_range && (
+                                  <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 6px', borderRadius: 99, background: 'var(--accent-glow)', color: 'var(--accent-light)' }}>
+                                    IN RANGE
+                                  </span>
+                                )}
+                                {!net.connected && !net.in_range && net.saved && (
+                                  <span style={{ fontSize: 9, fontWeight: 600, padding: '1px 6px', borderRadius: 99, border: '1px solid var(--line)', color: 'var(--muted)' }}>
+                                    SAVED
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 1 }}>
+                                {[net.band, net.authentication].filter(Boolean).join(' · ')}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, color: 'var(--muted)', fontSize: 11 }}>
+                            {net.signal != null && (
+                              <span style={{ fontWeight: 700, color: net.connected ? 'var(--green)' : 'var(--text)' }}>
+                                {net.signal}%
+                              </span>
+                            )}
+                            {net.authentication && !net.authentication.toLowerCase().includes('open') && (
+                              <Lock size={11} />
+                            )}
+                            {isSelected && <Check size={13} color="var(--accent-light)" />}
+                          </div>
+                        </button>
+                      )
+                    })}
+
+                    {wifiNetworks.length === 0 && (
+                      <div style={{ padding: '10px', textAlign: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--panel-subtle)', borderRadius: 10, border: '1px solid var(--line)' }}>
+                        {isScanningWifi ? 'Scanning nearby Wi-Fi networks...' : 'Tap "Scan" to list nearby Wi-Fi networks'}
+                      </div>
+                    )}
+                  </div>
+
                   <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 8, marginBottom: 8 }}>
                     <input
                       className="sheet-input"
