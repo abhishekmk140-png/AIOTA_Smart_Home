@@ -1,4 +1,4 @@
-import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
+import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, FamilyMember } from './types'
 
 export const DEFAULT_REMOTE_BACKEND = 'https://aquatic-broadcast-optimize-parliamentary.trycloudflare.com'
 
@@ -83,6 +83,14 @@ export const api = {
 
   // Hardware Nodes
   nodes: () => request<NodeStatus[]>('/api/nodes'),
+
+  // Family Members & Guest Access
+  users: () => request<FamilyMember[]>('/api/users'),
+  createUser: (data: { name: string; role: 'admin' | 'guest'; pin?: string; duration_hours?: number | null }) =>
+    request<FamilyMember>('/api/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateUser: (id: number, data: { name?: string; role?: string; is_active?: boolean; duration_hours?: number | null }) =>
+    request<FamilyMember>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteUser: (id: number) => request<void>(`/api/users/${id}`, { method: 'DELETE' }),
 }
 
 export const wsUrl = getWsUrl()

@@ -1,16 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
   Layers, Lightbulb, Moon, MoreVertical, Play, Plus, Power, Radio,
   Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
-  UserCheck, Users
+  UserCheck, Users, Hand, Sparkles, Vibrate
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
-import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
+import type {
+  Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus,
+  FamilyMember, HomeWidgetConfig, DeviceQuickControl
+} from './types'
 import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import { Live3DHomeBackground } from './Live3DHomeBackground'
 import { LiveEnergyMeter } from './LiveEnergyMeter'
+import { HomeWidgets, loadHomeWidgets } from './HomeWidgets'
+import { QuickControlModal } from './QuickControlModal'
+import { FamilyAccessModal } from './FamilyAccessModal'
+import { OnboardingModal } from './OnboardingModal'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'energy' | 'settings'
@@ -103,9 +110,91 @@ export default function App() {
   })
   const [pirInverted, setPirInverted] = useState<boolean>(() => localStorage.getItem('aiota-pir-inverted') === 'true')
 
+  const [isArmed, setIsArmed] = useState(true)
+
+  // 1. Multi-user access (Admin / Guest / Temporary Guest)
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
+  const [activeMemberId, setActiveMemberId] = useState<number>(() => {
+    const saved = localStorage.getItem('aiota-active-member-id')
+    return saved ? Number(saved) : 1
+  })
+  const [showFamilyModal, setShowFamilyModal] = useState(false)
+
+  // 2. Haptics & tactile feedback
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => localStorage.getItem('aiota-haptics') !== 'false')
+
+  // 3. Gestures (Swipe rooms & Long-press quick controls)
+  const [deviceQuickControls, setDeviceQuickControls] = useState<Record<number, DeviceQuickControl>>(() => {
+    try {
+      const raw = localStorage.getItem('aiota-device-controls')
+      return raw ? JSON.parse(raw) : {}
+    } catch {
+      return {}
+    }
+  })
+  const [quickControlDevice, setQuickControlDevice] = useState<Device | null>(null)
+  const [holdingDeviceId, setHoldingDeviceId] = useState<number | null>(null)
+  const [roomSlideDir, setRoomSlideDir] = useState<'left' | 'right' | ''>('')
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null)
+  const longPressTimerRef = useRef<number | null>(null)
+  const longPressTriggeredRef = useRef(false)
+
+  // 4. Customizable Home Screen Widgets
+  const [widgets, setWidgets] = useState<HomeWidgetConfig[]>(() => loadHomeWidgets())
+
+  // 5. Guided Onboarding Flow
+  const [showOnboarding, setShowOnboarding] = useState(false)
+  const onboardingCheckedRef = useRef(false)
+
+  function triggerHaptic(pattern: number | number[] = 14) {
+    if (!hapticsEnabled) return
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(pattern)
+      } catch { }
+    }
+  }
+
+  const activeMember = familyMembers.find((m) => m.id === activeMemberId && m.is_active) || familyMembers[0] || null
+  const isAdmin = (activeMember?.role ?? 'admin') === 'admin'
+
+  function requireAdmin(): boolean {
+    if (isAdmin) return true
+    triggerHaptic([12, 40, 12])
+    setError(`Guest mode (${activeMember?.name || 'Guest'}): Switch to an Admin profile to modify configuration.`)
+    return false
+  }
+
+  function handleSaveWidgets(next: HomeWidgetConfig[]) {
+    setWidgets(next)
+    localStorage.setItem('aiota-home-widgets', JSON.stringify(next))
+  }
+
+  function handleUpdateQuickControl(deviceId: number, patch: Partial<DeviceQuickControl>) {
+    setDeviceQuickControls((prev) => {
+      const next = {
+        ...prev,
+        [deviceId]: { ...prev[deviceId], ...patch },
+      }
+      localStorage.setItem('aiota-device-controls', JSON.stringify(next))
+      return next
+    })
+  }
+
+  function switchRoomByOffset(delta: -1 | 1) {
+    if (rooms.length < 2) return
+    const idx = rooms.findIndex((r) => r.id === selectedRoomId)
+    if (idx === -1) return
+    const nextIdx = (idx + delta + rooms.length) % rooms.length
+    triggerHaptic(10)
+    setRoomSlideDir(delta > 0 ? 'left' : 'right')
+    setSelectedRoomId(rooms[nextIdx].id)
+    window.setTimeout(() => setRoomSlideDir(''), 300)
+  }
+
   async function refresh() {
     try {
-      const [r, d, t, a, rul, scn, nds] = await Promise.all([
+      const [r, d, t, a, rul, scn, nds, usrs] = await Promise.all([
         api.rooms(),
         api.devices(),
         api.telemetry(),
@@ -113,6 +202,7 @@ export default function App() {
         api.rules().catch(() => []),
         api.scenes().catch(() => []),
         api.nodes().catch(() => []),
+        api.users().catch(() => []),
       ])
       setRooms(r)
       setDevices(d)
@@ -129,6 +219,16 @@ export default function App() {
       setRules(rul)
       setScenes(scn)
       setNodes(nds)
+      if (usrs.length > 0) {
+        setFamilyMembers(usrs)
+      }
+      if (!onboardingCheckedRef.current) {
+        onboardingCheckedRef.current = true
+        const done = localStorage.getItem('aiota-onboarded') === 'true'
+        if (!done && (d.length === 0 || scn.length === 0)) {
+          setShowOnboarding(true)
+        }
+      }
       setError('')
       if (d.length && !newRuleDevice) setNewRuleDevice(d[0].id)
     } catch {
@@ -238,11 +338,13 @@ export default function App() {
   const timeStr = currentTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
 
   function handleSelectTab(newTab: Tab) {
+    triggerHaptic(8)
     setTab(newTab)
   }
 
   // 1. Instant Optimistic Toggle (0ms visual latency) - Synced per room node
   async function toggle(d: Device, explicitState?: boolean) {
+    triggerHaptic(16)
     const nextState = explicitState !== undefined ? explicitState : !d.is_on
     const normName = d.name.trim().toLowerCase()
 
@@ -277,6 +379,7 @@ export default function App() {
 
   // 2. Room Master Toggle (Instant update)
   async function handleToggleRoom(roomId: number, isOn: boolean) {
+    triggerHaptic([12, 24, 18])
     setDevices((prev) =>
       prev.map((item) => (item.room_id === roomId ? { ...item, is_on: isOn } : item))
     )
@@ -293,6 +396,7 @@ export default function App() {
 
   // 3. Scene Apply (Instant update)
   async function handleApplyScene(sceneId: number) {
+    triggerHaptic([14, 28, 20])
     const scn = scenes.find((s) => s.id === sceneId)
     if (scn) {
       const actionMap = new Map(scn.actions.map((a) => [a.device_id, a.is_on]))
@@ -394,6 +498,8 @@ export default function App() {
 
   // Device Management
   function openAddDevice(roomId?: number) {
+    if (!requireAdmin()) return
+    triggerHaptic(10)
     setEditingDevice(null)
     setDevName('')
     setDevKind('light')
@@ -406,6 +512,8 @@ export default function App() {
   }
 
   function openEditDevice(d: Device) {
+    if (!requireAdmin()) return
+    triggerHaptic(10)
     setEditingDevice(d)
     setDevName(d.name)
     setDevKind(d.kind)
@@ -620,9 +728,34 @@ export default function App() {
             </div>
             <div className="top-icons">
               <button
+                className="user-profile-pill"
+                title="Switch family profile or invite temporary guest"
+                onClick={() => {
+                  triggerHaptic(10)
+                  setShowFamilyModal(true)
+                }}
+              >
+                <Users size={13} color="var(--accent-light)" />
+                <span>{activeMember?.name || 'Home Owner'}</span>
+                <span className={`role-chip ${isAdmin ? 'admin' : 'guest'}`}>
+                  {isAdmin ? 'Admin' : 'Guest'}
+                </span>
+              </button>
+              <button
+                className="icon-pill-btn"
+                title="Launch Guided Onboarding Setup"
+                onClick={() => {
+                  triggerHaptic(10)
+                  setShowOnboarding(true)
+                }}
+              >
+                <Sparkles size={16} color="var(--accent-light)" />
+              </button>
+              <button
                 className={`icon-pill-btn ${liveBg ? 'active' : ''}`}
                 title={liveBg ? '3D Live Wallpaper Active (Click to toggle)' : 'Enable 3D Live Wallpaper'}
                 onClick={() => {
+                  triggerHaptic(10)
                   const next = !liveBg
                   setLiveBg(next)
                   setToastMsg(next ? '3D Live Background Enabled' : 'Standard Background Enabled')
@@ -631,12 +764,21 @@ export default function App() {
               >
                 <Layers size={17} color={liveBg ? 'var(--accent)' : 'inherit'} />
               </button>
-              <button className="icon-pill-btn" title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+              <button
+                className="icon-pill-btn"
+                title="Toggle theme"
+                onClick={() => {
+                  triggerHaptic(10)
+                  setTheme(theme === 'dark' ? 'light' : 'dark')
+                }}
+              >
                 {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <button className="icon-pill-btn" title="Add device" onClick={() => openAddDevice()}>
-                <Plus size={17} />
-              </button>
+              {isAdmin && (
+                <button className="icon-pill-btn" title="Add device" onClick={() => openAddDevice()}>
+                  <Plus size={17} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -687,37 +829,27 @@ export default function App() {
         {/* 1. HOME TAB */}
         {tab === 'home' && (
           <>
-            {/* 1. Live Environment Overview Strip */}
-            <div className="env-strip">
-              <div className="env-pill temp">
-                <Thermometer size={18} />
-                <div className="env-pill-info">
-                  <small>Temp</small>
-                  <b>{displayTemp}°C</b>
-                </div>
-              </div>
-              <div className="env-pill hum">
-                <ActivityIcon size={18} />
-                <div className="env-pill-info">
-                  <small>Humidity</small>
-                  <b>{displayHum}%</b>
-                </div>
-              </div>
-              <div className="env-pill air">
-                <Radio size={18} />
-                <div className="env-pill-info">
-                  <small>Air Quality</small>
-                  <b>{latest?.air_quality != null ? `${latest.air_quality.toFixed(0)} AQI` : '32 AQI'}</b>
-                </div>
-              </div>
-              <div className="env-pill power">
-                <Zap size={18} />
-                <div className="env-pill-info">
-                  <small>Power Draw</small>
-                  <b>{liveWatts} W</b>
-                </div>
-              </div>
-            </div>
+            {/* 1. Customizable Home Screen Widgets */}
+            <HomeWidgets
+              widgets={widgets}
+              onSaveWidgets={handleSaveWidgets}
+              displayTemp={displayTemp}
+              displayHum={displayHum}
+              aqi={latest?.air_quality != null ? Math.round(latest.air_quality) : 32}
+              liveWatts={liveWatts}
+              todayKwh={todayKwh}
+              isOccupied={isOccupied}
+              securityArmed={isArmed}
+              onToggleSecurityArmed={() => {
+                const next = !isArmed
+                setIsArmed(next)
+                setToastMsg(`Home Security ${next ? 'Armed' : 'Disarmed'}`)
+                setTimeout(() => setToastMsg(''), 2500)
+              }}
+              canAdmin={isAdmin}
+              onlineNodes={onlineNodes}
+              onHaptic={() => triggerHaptic(12)}
+            />
 
             {/* 2. Room Navigation Pills */}
             <div className="room-filter-bar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -726,21 +858,48 @@ export default function App() {
                   <button
                     key={r.id}
                     className={`room-pill ${selectedRoomId === r.id ? 'active' : ''}`}
-                    onClick={() => setSelectedRoomId(r.id)}
+                    onClick={() => {
+                      triggerHaptic(8)
+                      setSelectedRoomId(r.id)
+                    }}
                   >
                     {r.name}
                   </button>
                 ))}
               </div>
-              <button
-                className="room-pill configure-pill"
-                onClick={() => setShowRoomConfig(true)}
-                title="Configure rooms (Add / Delete)"
-              >
-                <Sliders size={13} style={{ marginRight: 6 }} />
-                Configure Rooms
-              </button>
+              {isAdmin && (
+                <button
+                  className="room-pill configure-pill"
+                  onClick={() => {
+                    triggerHaptic(10)
+                    setShowRoomConfig(true)
+                  }}
+                  title="Configure rooms (Add / Delete)"
+                >
+                  <Sliders size={13} style={{ marginRight: 6 }} />
+                  Configure Rooms
+                </button>
+              )}
             </div>
+
+            {/* Swipe-enabled Room Workspace (Swipe left/right to switch rooms) */}
+            <div
+              className={`room-swipe-area ${roomSlideDir === 'left' ? 'room-slide-left' : roomSlideDir === 'right' ? 'room-slide-right' : ''}`}
+              onTouchStart={(e) => {
+                if (e.touches.length === 1) {
+                  swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+                }
+              }}
+              onTouchEnd={(e) => {
+                if (!swipeStartRef.current || e.changedTouches.length === 0) return
+                const dx = e.changedTouches[0].clientX - swipeStartRef.current.x
+                const dy = e.changedTouches[0].clientY - swipeStartRef.current.y
+                swipeStartRef.current = null
+                if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+                  switchRoomByOffset(dx < 0 ? 1 : -1)
+                }
+              }}
+            >
 
             {/* 3. Paired Room Master Switch & Live PIR Motion Row */}
             <div className="home-status-pair">
@@ -811,8 +970,11 @@ export default function App() {
               <div className="section-head-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <h3 style={{ margin: 0 }}>Appliances ({filteredDevices.length})</h3>
+                  <span className="gesture-hint-pill" title="Swipe horizontally to change rooms; Hold any tile for quick controls">
+                    <Hand size={11} /> Swipe rooms · Hold tile
+                  </span>
                   <button
-                    onClick={() => setTab('settings')}
+                    onClick={() => handleSelectTab('settings')}
                     style={{
                       background: 'rgba(99, 102, 241, 0.12)',
                       border: '1px solid rgba(99, 102, 241, 0.25)',
@@ -832,9 +994,11 @@ export default function App() {
                     ESP32: {devices[0]?.ip_address || 'Not Set'}
                   </button>
                 </div>
-                <button className="section-action-link" onClick={() => openAddDevice()}>
-                  + Add Appliance
-                </button>
+                {isAdmin && (
+                  <button className="section-action-link" onClick={() => openAddDevice()}>
+                    + Add Appliance
+                  </button>
+                )}
               </div>
 
               <div className="device-grid-2col">
@@ -843,27 +1007,81 @@ export default function App() {
                   const isLighting = d.kind === 'light'
                   const isFan = d.kind === 'fan'
                   const isAc = d.kind === 'ac'
+                  const ctrl = deviceQuickControls[d.id] || {}
+
+                  const startHold = () => {
+                    longPressTriggeredRef.current = false
+                    setHoldingDeviceId(d.id)
+                    if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current)
+                    longPressTimerRef.current = window.setTimeout(() => {
+                      longPressTriggeredRef.current = true
+                      setHoldingDeviceId(null)
+                      triggerHaptic([14, 24, 14])
+                      setQuickControlDevice(d)
+                    }, 460)
+                  }
+
+                  const cancelHold = () => {
+                    if (longPressTimerRef.current) {
+                      window.clearTimeout(longPressTimerRef.current)
+                      longPressTimerRef.current = null
+                    }
+                    setHoldingDeviceId(null)
+                  }
 
                   return (
                     <div
                       key={d.id}
-                      className={`device-tile ${d.is_on ? 'is-on' : ''} ${isLighting ? 'kind-light' : isFan ? 'kind-fan' : isAc ? 'kind-ac' : 'kind-socket'}`}
-                      onClick={() => toggle(d)}
+                      className={`device-tile ${d.is_on ? 'is-on' : ''} ${holdingDeviceId === d.id ? 'tile-holding' : ''} ${isLighting ? 'kind-light' : isFan ? 'kind-fan' : isAc ? 'kind-ac' : 'kind-socket'}`}
+                      onMouseDown={startHold}
+                      onMouseUp={cancelHold}
+                      onMouseLeave={cancelHold}
+                      onTouchStart={startHold}
+                      onTouchMove={cancelHold}
+                      onTouchEnd={cancelHold}
+                      onContextMenu={(e) => {
+                        e.preventDefault()
+                        cancelHold()
+                        triggerHaptic(14)
+                        setQuickControlDevice(d)
+                      }}
+                      onClick={() => {
+                        if (longPressTriggeredRef.current) {
+                          longPressTriggeredRef.current = false
+                          return
+                        }
+                        toggle(d)
+                      }}
                     >
                       <div className="tile-top">
                         <div className="tile-icon-bubble">
-                          <Icon size={18} />
+                          <Icon size={18} color={isLighting && d.is_on && ctrl.color ? ctrl.color : undefined} />
                         </div>
-                        <button
-                          className="icon-pill-btn tile-edit-btn"
-                          title="Edit appliance settings"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            openEditDevice(d)
-                          }}
-                        >
-                          <Edit2 size={11} />
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <button
+                            className="icon-pill-btn tile-edit-btn"
+                            title="Quick controls (or long-press tile)"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              triggerHaptic(10)
+                              setQuickControlDevice(d)
+                            }}
+                          >
+                            <Sliders size={11} />
+                          </button>
+                          {isAdmin && (
+                            <button
+                              className="icon-pill-btn tile-edit-btn"
+                              title="Edit appliance settings"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                openEditDevice(d)
+                              }}
+                            >
+                              <Edit2 size={11} />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="tile-details">
@@ -884,6 +1102,25 @@ export default function App() {
                             </span>
                           )
                         })()}
+                        {(isLighting || isFan || isAc || ctrl.mode) && (
+                          <div className="tile-quick-badges">
+                            {isLighting && (
+                              <span className="tile-meta-chip">
+                                <span className="tile-color-dot" style={{ background: ctrl.color || '#fde68a' }} />
+                                {ctrl.brightness ?? 85}%
+                              </span>
+                            )}
+                            {isFan && (
+                              <span className="tile-meta-chip">Spd {ctrl.speed ?? 2}</span>
+                            )}
+                            {isAc && (
+                              <span className="tile-meta-chip">{ctrl.targetTemp ?? 23}°C · {ctrl.mode || 'Cool'}</span>
+                            )}
+                            {!isLighting && !isFan && !isAc && ctrl.mode && (
+                              <span className="tile-meta-chip">{ctrl.mode}</span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="tile-footer">
@@ -896,6 +1133,7 @@ export default function App() {
                   )
                 })}
               </div>
+            </div>
             </div>
 
             {/* Quick Scenes with Configure Button */}
@@ -1036,7 +1274,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 4. SETTINGS TAB (Organized 2-Column Dashboard Grid) */}
+        {/* 5. SETTINGS TAB (Organized 2-Column Dashboard Grid) */}
         {tab === 'settings' && (
           <div className="app-section">
             <div className="section-head-row">
@@ -1073,6 +1311,76 @@ export default function App() {
                   >
                     {liveBg ? 'ACTIVE' : 'OFF'}
                   </button>
+                </div>
+              </div>
+
+              {/* Multi-User Family & Guest Access */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(135deg, #4f46e5, #8b5cf6)', display: 'grid', placeItems: 'center', color: '#fff', flexShrink: 0 }}>
+                      <Users size={20} />
+                    </div>
+                    <div>
+                      <h4 style={{ fontSize: 14, margin: 0 }}>Multi-User Family & Guests</h4>
+                      <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
+                        Active: <b>{activeMember?.name || 'Home Owner'}</b> ({isAdmin ? 'Admin' : 'Guest'}) · {familyMembers.length} profiles
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    className="master-chip on"
+                    style={{ minWidth: 82 }}
+                    onClick={() => {
+                      triggerHaptic(10)
+                      setShowFamilyModal(true)
+                    }}
+                  >
+                    Manage
+                  </button>
+                </div>
+              </div>
+
+              {/* Haptics & Guided Onboarding */}
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(135deg, #10b981, #06b6d4)', display: 'grid', placeItems: 'center', color: '#fff', flexShrink: 0 }}>
+                      <Vibrate size={20} />
+                    </div>
+                    <div>
+                      <h4 style={{ fontSize: 14, margin: 0 }}>Haptics & Setup Guide</h4>
+                      <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
+                        Tactile vibration on switches & guided onboarding
+                      </p>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      className={`master-chip ${hapticsEnabled ? 'on' : 'off'}`}
+                      onClick={() => {
+                        const next = !hapticsEnabled
+                        setHapticsEnabled(next)
+                        localStorage.setItem('aiota-haptics', String(next))
+                        if (next && typeof navigator !== 'undefined' && navigator.vibrate) {
+                          try { navigator.vibrate(18) } catch { }
+                        }
+                        setToastMsg(`Haptics ${next ? 'Enabled' : 'Muted'}`)
+                        setTimeout(() => setToastMsg(''), 2200)
+                      }}
+                    >
+                      {hapticsEnabled ? 'Haptics ON' : 'Muted'}
+                    </button>
+                    <button
+                      className="master-chip"
+                      onClick={() => {
+                        triggerHaptic(10)
+                        setShowOnboarding(true)
+                      }}
+                    >
+                      Guide
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1804,6 +2112,79 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Long-Press Quick Control Modal */}
+      <QuickControlModal
+        device={quickControlDevice}
+        control={quickControlDevice ? (deviceQuickControls[quickControlDevice.id] || {}) : {}}
+        onChangeControl={handleUpdateQuickControl}
+        onTogglePower={toggle}
+        onClose={() => setQuickControlDevice(null)}
+        onHaptic={() => triggerHaptic(12)}
+      />
+
+      {/* Multi-User Family & Temporary Guest Access Modal */}
+      <FamilyAccessModal
+        open={showFamilyModal}
+        members={familyMembers}
+        activeMember={activeMember}
+        onSelectMember={(member) => {
+          setActiveMemberId(member.id)
+          localStorage.setItem('aiota-active-member-id', String(member.id))
+          setToastMsg(`Switched profile to ${member.name} (${member.role})`)
+          setTimeout(() => setToastMsg(''), 2500)
+        }}
+        onCreateMember={async (payload) => {
+          const created = await api.createUser(payload)
+          setFamilyMembers((prev) => [...prev, created])
+          setToastMsg(`Added ${created.name} (${created.role})`)
+          setTimeout(() => setToastMsg(''), 2500)
+        }}
+        onToggleMemberActive={async (member) => {
+          const updated = await api.updateUser(member.id, { is_active: !member.is_active })
+          setFamilyMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+        }}
+        onDeleteMember={async (member) => {
+          await api.deleteUser(member.id)
+          setFamilyMembers((prev) => prev.filter((m) => m.id !== member.id))
+          setToastMsg(`Removed ${member.name}`)
+          setTimeout(() => setToastMsg(''), 2200)
+        }}
+        onClose={() => setShowFamilyModal(false)}
+        onHaptic={() => triggerHaptic(12)}
+      />
+
+      {/* Guided Onboarding Setup Modal */}
+      <OnboardingModal
+        open={showOnboarding}
+        rooms={rooms}
+        devices={devices}
+        onCreateDevice={async (payload) => {
+          const created = await api.createDevice({
+            name: payload.name,
+            kind: payload.kind,
+            room_id: payload.room_id,
+            channel: payload.channel,
+            node_id: 'aiota-living',
+            ip_address: devices.find((d) => d.ip_address)?.ip_address || esp32Ip || '192.168.1.22',
+          })
+          await refresh()
+          return created
+        }}
+        onCreateScene={async (payload) => {
+          await api.createScene({
+            name: payload.name,
+            description: 'Created during guided onboarding',
+            icon: 'Sun',
+            actions: payload.actions,
+          })
+          await refresh()
+          setToastMsg(`Scene "${payload.name}" ready!`)
+          setTimeout(() => setToastMsg(''), 2500)
+        }}
+        onClose={() => setShowOnboarding(false)}
+        onHaptic={() => triggerHaptic(14)}
+      />
     </div>
   )
 }
