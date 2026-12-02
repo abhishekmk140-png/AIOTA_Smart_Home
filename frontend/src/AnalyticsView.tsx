@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts'
-import { Calculator, IndianRupee, DollarSign, Euro, Thermometer, Wind, Zap } from 'lucide-react'
+import { Calculator, IndianRupee, DollarSign, Euro, Thermometer, Zap } from 'lucide-react'
 import { LiveEnergyMeter } from './LiveEnergyMeter'
 import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import type { Device, Room, Telemetry } from './types'
@@ -15,7 +15,6 @@ interface AnalyticsViewProps {
   telemetry: Telemetry[]
   displayTemp: number
   displayHum: number
-  displayAqi: number
   tempOffset: number
   humOffset: number
   wattageMap: Record<string, number>
@@ -29,7 +28,6 @@ export function AnalyticsView({
   telemetry,
   displayTemp,
   displayHum,
-  displayAqi,
   tempOffset,
   humOffset,
   wattageMap,
@@ -85,13 +83,6 @@ export function AnalyticsView({
     })
   }, [devices, wattageMap, hoursPerDay, tariffRate])
 
-  const aqiStatus =
-    displayAqi <= 50
-      ? { label: 'Good · Clean Indoor Air', color: '#10b981' }
-      : displayAqi <= 100
-        ? { label: 'Moderate · Adequate Ventilation', color: '#f59e0b' }
-        : { label: 'Elevated · Open Ventilation / Run Exhaust', color: '#ef4444' }
-
   return (
     <div className="app-section">
       {/* Analytics Top Header & KPI Strip */}
@@ -99,7 +90,7 @@ export function AnalyticsView({
         <div>
           <h3 style={{ margin: 0 }}>Smart Analytics & Cost Insights</h3>
           <small style={{ color: 'var(--muted)', fontSize: 11 }}>
-            Real-time energy monitoring, climate telemetry, air-quality trends, and tariff calculator
+            Real-time energy monitoring, temperature & humidity telemetry, and tariff calculator
           </small>
         </div>
       </div>
@@ -117,13 +108,6 @@ export function AnalyticsView({
           <div>
             <small>Temperature / RH</small>
             <b>{displayTemp}°C · {displayHum}%</b>
-          </div>
-        </div>
-        <div className="analytics-kpi-card">
-          <Wind size={16} color={aqiStatus.color} />
-          <div>
-            <small>Air Quality</small>
-            <b>{Math.round(displayAqi)} AQI</b>
           </div>
         </div>
         <div className="analytics-kpi-card">
@@ -147,8 +131,8 @@ export function AnalyticsView({
         />
       </div>
 
-      {/* 2. Room Power Breakdown & Air Quality Card */}
-      <div className="analytics-two-col">
+      {/* 2. Room Power Breakdown */}
+      <div style={{ marginTop: 14 }}>
         <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h4 style={{ margin: 0, fontSize: 14 }}>Room-Wise Power Load (Watts)</h4>
@@ -174,43 +158,14 @@ export function AnalyticsView({
             </ResponsiveContainer>
           </div>
         </div>
-
-        {/* Air Quality Analytics Card */}
-        <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ margin: 0, fontSize: 14 }}>Air-Quality Analytics</h4>
-            <span
-              className="node-pulse-badge"
-              style={{ fontSize: 10, color: aqiStatus.color, borderColor: aqiStatus.color }}
-            >
-              {Math.round(displayAqi)} AQI
-            </span>
-          </div>
-          <div className="aqi-meter-track">
-            <div
-              className="aqi-meter-fill"
-              style={{
-                width: `${Math.min(100, Math.max(8, (displayAqi / 200) * 100))}%`,
-                background: aqiStatus.color,
-              }}
-            />
-          </div>
-          <p style={{ margin: 0, fontSize: 12, color: aqiStatus.color, fontWeight: 700 }}>
-            {aqiStatus.label}
-          </p>
-          <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
-            MQ-135 gas & particulate telemetry tracks VOCs, CO₂ buildup, and smoke across rooms. Automation rules can trigger fans or exhaust automatically when AQI crosses 100.
-          </div>
-        </div>
       </div>
 
-      {/* 3. Temperature, Humidity & Air Quality Graphs */}
+      {/* 3. Temperature & Humidity Graphs */}
       <div style={{ marginTop: 14 }}>
         <LiveEnvironmentGraphs
           telemetry={telemetry}
           currentTemp={displayTemp}
           currentHum={displayHum}
-          currentAir={displayAqi}
           tempOffset={tempOffset}
           humOffset={humOffset}
         />

@@ -12,7 +12,6 @@ import {
 import {
   Thermometer,
   Droplets,
-  Wind,
   Layers,
   Activity,
   ArrowUpRight,
@@ -25,18 +24,16 @@ interface LiveEnvironmentGraphsProps {
   telemetry: Telemetry[]
   currentTemp: number
   currentHum: number
-  currentAir: number
   tempOffset?: number
   humOffset?: number
 }
 
-type MetricMode = 'all' | 'temp' | 'hum' | 'air'
+type MetricMode = 'all' | 'temp' | 'hum'
 
 export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
   telemetry,
   currentTemp,
   currentHum,
-  currentAir,
 }) => {
   const [selectedMetric, setSelectedMetric] = useState<MetricMode>('all')
 
@@ -57,13 +54,11 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
 
       const t = item?.temperature != null ? item.temperature : currentTemp - (count - 1 - i) * 0.05
       const h = item?.humidity != null ? item.humidity : currentHum - (count - 1 - i) * 0.1
-      const a = item?.air_quality != null ? item.air_quality : currentAir + (count - 1 - i) * 0.2
 
       result.push({
         time,
         temp: Number(t.toFixed(1)),
         hum: Math.round(h),
-        air: Math.round(a),
       })
     }
 
@@ -71,17 +66,15 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
     if (result.length > 0) {
       result[result.length - 1].temp = Number(currentTemp.toFixed(1))
       result[result.length - 1].hum = Math.round(currentHum)
-      result[result.length - 1].air = Math.round(currentAir)
     }
 
     return result
-  }, [telemetry, currentTemp, currentHum, currentAir])
+  }, [telemetry, currentTemp, currentHum])
 
   // Min / Max stats for header summary
   const stats = useMemo(() => {
     const temps = chartData.map((d) => d.temp)
     const hums = chartData.map((d) => d.hum)
-    const airs = chartData.map((d) => d.air)
 
     return {
       temp: {
@@ -93,11 +86,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
         min: Math.min(...hums),
         max: Math.max(...hums),
         avg: Math.round(hums.reduce((a, b) => a + b, 0) / hums.length),
-      },
-      air: {
-        min: Math.min(...airs),
-        max: Math.max(...airs),
-        avg: Math.round(airs.reduce((a, b) => a + b, 0) / airs.length),
       },
     }
   }, [chartData])
@@ -122,9 +110,8 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
           </div>
           {payload.map((entry: any, index: number) => {
             const isTemp = entry.dataKey === 'temp'
-            const isHum = entry.dataKey === 'hum'
-            const unit = isTemp ? '°C' : isHum ? '% RH' : ' AQI'
-            const labelName = isTemp ? 'Temperature' : isHum ? 'Humidity' : 'Air Quality'
+            const unit = isTemp ? '°C' : '% RH'
+            const labelName = isTemp ? 'Temperature' : 'Humidity'
             return (
               <div
                 key={`item-${index}`}
@@ -235,13 +222,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
           >
             <Droplets size={12} style={{ marginRight: 4 }} /> Humidity
           </button>
-          <button
-            className={`master-chip ${selectedMetric === 'air' ? 'on' : ''}`}
-            style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8 }}
-            onClick={() => setSelectedMetric('air')}
-          >
-            <Wind size={12} style={{ marginRight: 4 }} /> Air Quality
-          </button>
         </div>
       </div>
 
@@ -298,32 +278,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
             Min: {stats.hum.min}% · Max: {stats.hum.max}%
           </div>
         </div>
-
-        {/* Air Quality Card */}
-        <div
-          onClick={() => setSelectedMetric('air')}
-          style={{
-            padding: '12px 14px',
-            borderRadius: 12,
-            background: selectedMetric === 'air' ? 'rgba(16, 185, 129, 0.12)' : 'var(--panel-subtle)',
-            border: `1px solid ${selectedMetric === 'air' ? 'rgba(16, 185, 129, 0.4)' : 'var(--line)'}`,
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Wind size={13} color="#10b981" /> Air Quality
-            </span>
-            <span style={{ fontSize: 10, color: '#10b981', fontWeight: 600 }}>Live</span>
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#10b981', letterSpacing: '-0.02em' }}>
-            {Math.round(currentAir)} <span style={{ fontSize: 13, fontWeight: 500 }}>AQI</span>
-          </div>
-          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
-            Min: {stats.air.min} · Max: {stats.air.max} (Good)
-          </div>
-        </div>
       </div>
 
       {/* Normal 2D Responsive Chart Container */}
@@ -348,10 +302,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
                 <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.4} />
                 <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.0} />
               </linearGradient>
-              <linearGradient id="airGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-              </linearGradient>
             </defs>
 
             <CartesianGrid stroke="rgba(255, 255, 255, 0.06)" strokeDasharray="3 3" vertical={false} />
@@ -364,7 +314,7 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
               axisLine={{ stroke: 'rgba(255, 255, 255, 0.1)' }}
             />
 
-            {/* Left Y Axis for Temp / Hum / Air */}
+            {/* Left Y Axis for Temp / Hum */}
             <YAxis
               stroke="var(--muted)"
               fontSize={10}
@@ -375,8 +325,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
                   ? [15, 40]
                   : selectedMetric === 'hum'
                   ? [20, 100]
-                  : selectedMetric === 'air'
-                  ? [0, 150]
                   : [0, 100]
               }
             />
@@ -409,19 +357,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
                 isAnimationActive={false}
               />
             )}
-
-            {(selectedMetric === 'all' || selectedMetric === 'air') && (
-              <Area
-                type="monotone"
-                dataKey="air"
-                name="Air Quality"
-                stroke="#10b981"
-                strokeWidth={2.5}
-                fillOpacity={1}
-                fill="url(#airGradient)"
-                isAnimationActive={false}
-              />
-            )}
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -443,9 +378,6 @@ export const LiveEnvironmentGraphs: React.FC<LiveEnvironmentGraphsProps> = ({
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ width: 10, height: 3, borderRadius: 2, background: '#06b6d4' }} /> Humidity (% RH)
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 10, height: 3, borderRadius: 2, background: '#10b981' }} /> Air Quality (AQI)
         </span>
       </div>
     </div>

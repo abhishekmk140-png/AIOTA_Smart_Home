@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Radio, Thermometer, Users, UserCheck
+  Activity, Box, Thermometer, Users, UserCheck
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -17,7 +17,6 @@ interface Interactive3DHouseProps {
   onToggleRoom: (roomId: number, isOn: boolean) => void
   displayTemp: number
   displayHum: number
-  displayAqi: number
   isOccupied: boolean
   wattageMap: Record<string, number>
 }
@@ -91,7 +90,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   onToggleRoom,
   displayTemp,
   displayHum,
-  displayAqi,
   isOccupied,
   wattageMap,
 }: Interactive3DHouseProps) {
@@ -820,13 +818,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
                 <div>
                   <small>Humidity</small>
                   <b>{roomHum}%</b>
-                </div>
-              </div>
-              <div className="house3d-sensor-pill">
-                <Radio size={14} color="#10b981" />
-                <div>
-                  <small>Air Quality</small>
-                  <b>{displayAqi} AQI</b>
                 </div>
               </div>
               <div className="house3d-sensor-pill">

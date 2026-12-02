@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
+  Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power,
   Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
@@ -301,7 +301,6 @@ export default function App() {
   // Live Power & Climate calculations
   const liveWatts = devices.reduce((sum, d) => (d.is_on ? sum + (WATTAGE[d.kind] || 30) : sum), 12)
   const todayKwh = latest?.energy_kwh ?? (liveWatts * 0.018)
-  const displayAqi = latest?.air_quality != null ? Math.round(latest.air_quality) : 32
 
   // Smart Alert Rule Evaluation
   function pushSmartAlert(key: string, alert: Omit<SmartAlert, 'id' | 'createdAt' | 'read'>) {
@@ -331,14 +330,6 @@ export default function App() {
         category: 'alert',
       })
     }
-    if (displayAqi >= 100) {
-      pushSmartAlert('high-aqi', {
-        title: 'Air Quality Warning',
-        message: `Indoor air quality is ${displayAqi} AQI. Ventilation recommended.`,
-        severity: 'warning',
-        category: 'alert',
-      })
-    }
     if (liveWatts >= powerAlertThreshold) {
       pushSmartAlert('high-power', {
         title: 'Peak Power Load Alert',
@@ -355,7 +346,7 @@ export default function App() {
         category: 'alert',
       })
     }
-  }, [displayTemp, displayAqi, liveWatts, isArmed, isOccupied, tempAlertThreshold, powerAlertThreshold])
+  }, [displayTemp, liveWatts, isArmed, isOccupied, tempAlertThreshold, powerAlertThreshold])
 
   // Device Countdown Timer Executor (runs every 5s)
   useEffect(() => {
@@ -863,13 +854,6 @@ export default function App() {
                   <b>{displayHum}%</b>
                 </div>
               </div>
-              <div className="env-pill air">
-                <Radio size={18} />
-                <div className="env-pill-info">
-                  <small>Air Quality</small>
-                  <b>{latest?.air_quality != null ? `${latest.air_quality.toFixed(0)} AQI` : '32 AQI'}</b>
-                </div>
-              </div>
               <div className="env-pill power">
                 <Zap size={18} />
                 <div className="env-pill-info">
@@ -892,7 +876,6 @@ export default function App() {
               onToggleRoom={handleToggleRoom}
               displayTemp={displayTemp}
               displayHum={displayHum}
-              displayAqi={displayAqi}
               isOccupied={isOccupied}
               wattageMap={WATTAGE}
             />
@@ -1067,7 +1050,6 @@ export default function App() {
               telemetry={telemetry}
               currentTemp={displayTemp}
               currentHum={displayHum}
-              currentAir={displayAqi}
               tempOffset={tempOffset}
               humOffset={humOffset}
             />
@@ -1125,7 +1107,7 @@ export default function App() {
               ))}
               {rules.length === 0 && (
                 <div className="room-master-card" style={{ justifyContent: 'center', color: 'var(--muted)', fontSize: 12 }}>
-                  No automation rules configured yet. Tap "+ New Rule" to automate appliances by temperature, humidity, AQI, or PIR motion.
+                  No automation rules configured yet. Tap "+ New Rule" to automate appliances by temperature, humidity, or PIR motion.
                 </div>
               )}
             </div>
@@ -1154,7 +1136,6 @@ export default function App() {
             telemetry={telemetry}
             displayTemp={displayTemp}
             displayHum={displayHum}
-            displayAqi={displayAqi}
             tempOffset={tempOffset}
             humOffset={humOffset}
             wattageMap={WATTAGE}
@@ -1766,7 +1747,6 @@ export default function App() {
               <select className="sheet-input" style={{ marginBottom: 0 }} value={newRuleSensor} onChange={(e) => setNewRuleSensor(e.target.value)}>
                 <option value="temperature">Temp (°C)</option>
                 <option value="humidity">Humidity (%)</option>
-                <option value="air_quality">Air (AQI)</option>
                 <option value="motion">Motion</option>
               </select>
               <select className="sheet-input" style={{ marginBottom: 0 }} value={newRuleOp} onChange={(e) => setNewRuleOp(e.target.value)}>
