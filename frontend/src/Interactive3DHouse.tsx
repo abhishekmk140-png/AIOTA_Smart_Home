@@ -399,11 +399,10 @@ export function Interactive3DHouse({
         rh.lightMats.forEach((m) => m.color.setHex(hasLightsOn ? 0xfef08a : 0x475569))
         rh.pointLight.intensity = hasLightsOn ? 2.4 : isSelected ? 0.85 : 0.28
 
-        if (hasFansOn) {
-          rh.fanRotors.forEach((r) => {
-            r.rotation.y += 0.22
-          })
-        }
+        const fanSpeed = hasFansOn ? 10.5 : 2.2
+        rh.fanRotors.forEach((r) => {
+          r.rotation.y += dt * fanSpeed
+        })
 
         rh.acLedMat.color.setHex(hasAcOn ? 0x22d3ee : 0x334155)
         rh.acStreams.forEach((st, sIdx) => {
