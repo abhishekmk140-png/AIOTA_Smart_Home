@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Layers, Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
+  Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
   Search, Settings, ShieldCheck, Sun, Thermometer,
-  Trash2, Unlock, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
-  UserCheck, Users
+  Trash2, Unlock, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
-import { Live3DHomeBackground } from './Live3DHomeBackground'
 import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
 import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
@@ -27,7 +25,6 @@ const sceneIconFor = (icon: string) =>
 export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('aiota-theme') as 'dark' | 'light') || 'dark')
-  const [liveBg, setLiveBg] = useState<boolean>(() => localStorage.getItem('aiota-live-bg') !== 'false')
   const [selectedRoomId, setSelectedRoomId] = useState<number>(1)
 
   const [rooms, setRooms] = useState<Room[]>([])
@@ -235,10 +232,6 @@ export default function App() {
     localStorage.setItem('aiota-theme', theme)
   }, [theme])
 
-  useEffect(() => {
-    localStorage.setItem('aiota-live-bg', String(liveBg))
-  }, [liveBg])
-
   const activeRoom = rooms.find((r) => r.id === selectedRoomId) || rooms[0]
   const activeRoomNode = nodes.find((n) => n.room_name?.toLowerCase() === activeRoom?.name?.toLowerCase())
 
@@ -352,7 +345,6 @@ export default function App() {
       const kb = KIND_ORDER[b.kind] ?? 9
       return ka !== kb ? ka - kb : a.channel - b.channel
     })
-  const activeInRoom = activeRoom && activeRoom.devices ? activeRoom.devices.filter((d) => d.is_on).length : 0
 
   const [currentTime, setCurrentTime] = useState(new Date())
   useEffect(() => {
@@ -729,16 +721,7 @@ export default function App() {
   }
 
   return (
-    <div className={`mobile-app ${liveBg ? 'has-live-bg' : ''}`}>
-      {/* 3D Live Smart Home & Office Wallpaper */}
-      {/* Real-Time Interactive 3D WebGL Smart Home & Office Environment */}
-      {liveBg && (
-        <div className="live-wallpaper-container">
-          <Live3DHomeBackground theme={theme} devices={devices} rooms={rooms} />
-          <div className="live-wallpaper-overlay" />
-        </div>
-      )}
-
+    <div className="mobile-app">
       {/* Top Header */}
       <header className="mobile-header">
         <div className="header-inner">
@@ -785,18 +768,6 @@ export default function App() {
                   <Lock size={16} color="var(--green)" />
                 </button>
               )}
-              <button
-                className={`icon-pill-btn ${liveBg ? 'active' : ''}`}
-                title={liveBg ? '3D Live Wallpaper Active (Click to toggle)' : 'Enable 3D Live Wallpaper'}
-                onClick={() => {
-                  const next = !liveBg
-                  setLiveBg(next)
-                  setToastMsg(next ? '3D Live Background Enabled' : 'Standard Background Enabled')
-                  setTimeout(() => setToastMsg(''), 2500)
-                }}
-              >
-                <Layers size={17} color={liveBg ? 'var(--accent)' : 'inherit'} />
-              </button>
               <button className="icon-pill-btn" title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
                 {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
@@ -924,70 +895,6 @@ export default function App() {
                 <Sliders size={13} style={{ marginRight: 6 }} />
                 Configure Rooms
               </button>
-            </div>
-
-            {/* 3. Paired Room Master Switch & Live PIR Motion Row */}
-            <div className="home-status-pair">
-              {activeRoom && (
-                <div className="room-master-card">
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <h4 style={{ margin: 0 }}>{activeRoom.name}</h4>
-                      {activeInRoom > 0 && (
-                        <span className="node-pulse-badge" style={{ fontSize: 10, padding: '2px 7px' }}>
-                          {activeInRoom} Active
-                        </span>
-                      )}
-                    </div>
-                    <p style={{ margin: '3px 0 0' }}>{activeRoom.devices.length} channels configured</p>
-                  </div>
-                  <div className="master-switch-btns">
-                    <button className="master-chip on" onClick={() => handleToggleRoom(activeRoom.id, true)}>
-                      ALL ON
-                    </button>
-                    <button className="master-chip off" onClick={() => handleToggleRoom(activeRoom.id, false)}>
-                      ALL OFF
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className={`pir-motion-banner ${isOccupied ? 'occupied' : 'vacant'}`}>
-                <div className="pir-banner-left">
-                  <div className="pir-icon-box">
-                    {isOccupied ? <Users size={16} /> : <UserCheck size={16} />}
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="pir-banner-title">PIR MOTION</span>
-                      <span className={`pir-status-chip ${isOccupied ? 'chip-occupied' : 'chip-vacant'}`}>
-                        <span className="pir-pulse-dot" />
-                        {isOccupied ? 'Occupied' : 'Clear'}
-                      </span>
-                      <button
-                        className="master-chip"
-                        style={{ fontSize: 9, padding: '2px 7px', height: 'auto', borderRadius: 6, cursor: 'pointer' }}
-                        onClick={() => {
-                          const nv = !pirInverted
-                          setPirInverted(nv)
-                          localStorage.setItem('aiota-pir-inverted', String(nv))
-                          setToastMsg(`PIR logic set to ${nv ? 'Active-LOW (Inverted)' : 'Active-HIGH (Standard)'}`)
-                        }}
-                      >
-                        {pirInverted ? 'Inverted' : 'Standard'}
-                      </button>
-                    </div>
-                    <span className="pir-banner-sub">
-                      {isOccupied
-                        ? 'Motion detected · Space occupied'
-                        : 'No motion · Space is clear'}
-                    </span>
-                  </div>
-                </div>
-                <div className="pir-banner-right">
-                  <span className="pir-node-tag">GPIO 4</span>
-                </div>
-              </div>
             </div>
 
             {/* Native Responsive Device Grid (Fullscreen Laptop / 2-Col Mobile) */}
@@ -1232,35 +1139,6 @@ export default function App() {
               APPEARANCE & HARDWARE
             </h4>
             <div className="settings-grid">
-              {/* 3D Live Background Wallpaper Setting */}
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(135deg, #6366f1, #06b6d4)', display: 'grid', placeItems: 'center', color: '#fff', flexShrink: 0, boxShadow: '0 4px 12px rgba(99,102,241,0.3)' }}>
-                      <Layers size={20} />
-                    </div>
-                    <div>
-                      <h4 style={{ fontSize: 14, margin: 0 }}>3D Live Office Background</h4>
-                      <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
-                        Conference Room, Hall & Development Area in real-time WebGL
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    className={`master-chip ${liveBg ? 'on' : 'off'}`}
-                    style={{ minWidth: 68 }}
-                    onClick={() => {
-                      const next = !liveBg
-                      setLiveBg(next)
-                      setToastMsg(next ? '3D Live WebGL Background Enabled' : 'Standard Background Enabled')
-                      setTimeout(() => setToastMsg(''), 2500)
-                    }}
-                  >
-                    {liveBg ? 'ACTIVE' : 'OFF'}
-                  </button>
-                </div>
-              </div>
-
               {/* ESP32 Hardware Relays Board Configuration */}
               <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
