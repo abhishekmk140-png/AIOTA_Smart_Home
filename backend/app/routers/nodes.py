@@ -82,7 +82,58 @@ def _run_text(cmd: list[str]) -> str:
         return ""
 
 
-def _scan_windows_wifi() -> dict:
+def _trigger_wlan_scan() -> None:
+    """Wake Windows WLAN auto-config to scan all nearby Wi-Fi APs."""
+    try:
+        import ctypes
+        import ctypes.wintypes as wt
+
+        wlan = ctypes.windll.wlanapi
+        handle = wt.HANDLE()
+        neg_ver = wt.DWORD()
+        if wlan.WlanOpenHandle(2, None, ctypes.byref(neg_ver), ctypes.byref(handle)) != 0:
+            return
+        try:
+            class _GUID(ctypes.Structure):
+                _fields_ = [("Data1", wt.DWORD), ("Data2", wt.WORD), ("Data3", wt.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+            class _INFO(ctypes.Structure):
+                _fields_ = [("InterfaceGuid", _GUID), ("strInterfaceDescription", wt.WCHAR * 256), ("isState", wt.INT)]
+
+            class _LIST(ctypes.Structure):
+                _fields_ = [("dwNumberOfItems", wt.DWORD), ("dwIndex", wt.DWORD), ("InterfaceInfo", _INFO * 1)]
+
+            plist = ctypes.POINTER(_LIST)()
+            if wlan.WlanEnumInterfaces(handle, None, ctypes.byref(plist)) == 0:
+                try:
+                    if plist.contents.dwNumberOfItems > 0:
+                        wlan.WlanScan(handle, ctypes.byref(plist.contents.InterfaceInfo[0].InterfaceGuid), None, None, None)
+                        time.sleep(1.3)
+                finally:
+                    wlan.WlanFreeMemory(plist)
+        finally:
+            wlan.WlanCloseHandle(handle, None)
+    except Exception:
+        pass
+
+
+def _saved_profile_map(prof_txt: str) -> dict[str, str]:
+    """Map trimmed SSID key -> exact Windows profile name (preserves trailing spaces like 'Abhishek ')."""
+    out: dict[str, str] = {}
+    for line in prof_txt.splitlines():
+        if "All User Profile" in line and ":" in line:
+            raw = line.split(":", 1)[1].rstrip("\r\n")
+            if raw.startswith(" "):
+                raw = raw[1:]
+            key = raw.strip()
+            if key:
+                out[key] = raw
+    return out
+
+
+def _scan_windows_wifi(trigger_scan: bool = True) -> dict:
+    if trigger_scan:
+        _trigger_wlan_scan()
     iface_txt = _run_text(["netsh", "wlan", "show", "interfaces"])
     net_txt = _run_text(["netsh", "wlan", "show", "networks", "mode=bssid"])
     prof_txt = _run_text(["netsh", "wlan", "show", "profiles"])
@@ -109,12 +160,8 @@ def _scan_windows_wifi() -> dict:
     if m_ch:
         conn_chan = int(m_ch.group(1))
 
-    saved_names = [
-        m.group(1).strip()
-        for m in re.finditer(r"All User Profile\s*:\s*(.+)$", prof_txt, re.M)
-        if m.group(1).strip()
-    ]
-    saved_set = set(saved_names)
+    saved_map = _saved_profile_map(prof_txt)
+    saved_set = set(saved_map.keys())
 
     by_ssid: dict[str, dict] = {}
     current_ssid = None
@@ -248,7 +295,7 @@ def _connect_windows_wifi(ssid: str) -> dict:
     if not target:
         return {"ok": False, "connected": False, "ssid": "", "ip_address": _get_local_ip(), "message": "Missing SSID."}
 
-    scan = _scan_windows_wifi()
+    scan = _scan_windows_wifi(trigger_scan=False)
     current_ssid = scan["connected"].get("ssid")
     if current_ssid == target:
         return {
@@ -259,20 +306,13 @@ def _connect_windows_wifi(ssid: str) -> dict:
             "message": f"Already connected to {target}",
         }
 
+    prof_txt = _run_text(["netsh", "wlan", "show", "profiles"])
+    saved_map = _saved_profile_map(prof_txt)
+    raw_profile = saved_map.get(target)
     matched = next((n for n in scan["networks"] if n["ssid"] == target), None)
     is_open = bool(matched and "open" in (matched.get("authentication") or "").lower())
-    is_saved = bool(matched and matched.get("saved"))
 
-    if not is_saved:
-        prof_txt = _run_text(["netsh", "wlan", "show", "profiles"])
-        saved_names = {
-            m.group(1).strip()
-            for m in re.finditer(r"All User Profile\s*:\s*(.+)$", prof_txt, re.M)
-            if m.group(1).strip()
-        }
-        is_saved = target in saved_names
-
-    if not is_saved and not is_open:
+    if not raw_profile and not is_open:
         return {
             "ok": False,
             "connected": False,
@@ -281,7 +321,7 @@ def _connect_windows_wifi(ssid: str) -> dict:
             "message": f"'{target}' is secured and not saved in Windows Wi-Fi yet. Connect once in Windows Wi-Fi for auto-connect.",
         }
 
-    if not is_saved and is_open:
+    if not raw_profile and is_open:
         esc = html.escape(target)
         hex_name = target.encode("utf-8").hex()
         xml = (
@@ -307,16 +347,24 @@ def _connect_windows_wifi(ssid: str) -> dict:
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 os.unlink(tmp_path)
+        raw_profile = target
 
     res = subprocess.run(
-        ["netsh", "wlan", "connect", f"name={target}", f"ssid={target}"],
+        ["netsh", "wlan", "connect", f"name={raw_profile}"],
         capture_output=True,
         text=True,
         timeout=6,
     )
-    time.sleep(1.5)
-    after = _scan_windows_wifi()
-    now_conn = after["connected"].get("ssid") == target
+
+    after = scan
+    now_conn = False
+    for _ in range(6):
+        time.sleep(0.5)
+        after = _scan_windows_wifi(trigger_scan=False)
+        if after["connected"].get("ssid") == target:
+            now_conn = True
+            break
+
     return {
         "ok": res.returncode == 0 or now_conn,
         "connected": now_conn,
