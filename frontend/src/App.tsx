@@ -418,6 +418,31 @@ export default function App() {
     }
   }
 
+  // 2b. Click Room in 3D House: turn clicked room's LED bulbs ON and turn other rooms' LED bulbs OFF
+  async function handleRoomLightFocus(targetRoomId: number) {
+    setSelectedRoomId(targetRoomId)
+    const isRealLight = (d: Device) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
+    const updates = devices
+      .filter((d) => isRealLight(d))
+      .map((d) => ({ device: d, desired: d.room_id === targetRoomId }))
+      .filter((u) => u.device.is_on !== u.desired)
+
+    if (updates.length === 0) return
+
+    const desiredById = new Map(updates.map((u) => [u.device.id, u.desired]))
+    setDevices((prev) =>
+      prev.map((d) => (desiredById.has(d.id) ? { ...d, is_on: desiredById.get(d.id)! } : d))
+    )
+
+    const seenTransport = new Set<string>()
+    for (const { device, desired } of updates) {
+      const key = `${device.node_id}:${device.room_id}:${device.channel}`
+      if (seenTransport.has(key)) continue
+      seenTransport.add(key)
+      api.toggle(device.id, desired).catch(() => { })
+    }
+  }
+
   // 3. Scene Apply (Instant update)
   async function handleApplyScene(sceneId: number) {
     const scn = scenes.find((s) => s.id === sceneId)
@@ -865,6 +890,7 @@ export default function App() {
               telemetry={telemetry}
               selectedRoomId={selectedRoomId}
               onSelectRoom={setSelectedRoomId}
+              onRoomLightFocus={handleRoomLightFocus}
               onToggleDevice={toggle}
               onToggleRoom={handleToggleRoom}
               displayTemp={displayTemp}

@@ -14,6 +14,7 @@ interface Interactive3DHouseProps {
   telemetry: Telemetry[]
   selectedRoomId: number
   onSelectRoom: (roomId: number) => void
+  onRoomLightFocus?: (roomId: number) => void
   onToggleDevice: (device: Device, explicitState?: boolean) => void
   onToggleRoom: (roomId: number, isOn: boolean) => void
   displayTemp: number
@@ -27,7 +28,8 @@ interface RoomMeshHandles {
   roomIndex: number
   roomId: number
   padMat: THREE.MeshBasicMaterial
-  lightMats: THREE.MeshBasicMaterial[]
+  bulbMats: THREE.MeshStandardMaterial[]
+  bulbHalos: THREE.Mesh[]
   fanRotors: THREE.Group[]
   acStreams: THREE.Mesh[]
   acLedMat: THREE.MeshBasicMaterial
@@ -41,6 +43,7 @@ export function Interactive3DHouse({
   nodes,
   selectedRoomId,
   onSelectRoom,
+  onRoomLightFocus,
   onToggleDevice,
   onToggleRoom,
   displayTemp,
@@ -83,6 +86,7 @@ export function Interactive3DHouse({
   const devicesRef = useRef(devices)
   const selectedIdRef = useRef(selectedRoomId)
   const onSelectRoomRef = useRef(onSelectRoom)
+  const onRoomLightFocusRef = useRef(onRoomLightFocus)
 
   useEffect(() => {
     roomsRef.current = threeRooms
@@ -98,7 +102,8 @@ export function Interactive3DHouse({
 
   useEffect(() => {
     onSelectRoomRef.current = onSelectRoom
-  }, [onSelectRoom])
+    onRoomLightFocusRef.current = onRoomLightFocus
+  }, [onSelectRoom, onRoomLightFocus])
 
   useEffect(() => {
     if (!expanded) return
@@ -253,11 +258,55 @@ export function Interactive3DHouse({
         houseGroup.add(desk, monitor)
       }
 
-      // Ceiling Light Panel
-      const lensMat = new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      const lightPanel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.55), lensMat)
-      lightPanel.position.set(cx - 1.1, 3.5, -0.5)
-      houseGroup.add(lightPanel)
+      // 3 Overhead 3D LED Bulbs (Pendant cord + socket + bulb + glow halo)
+      const bulbMats: THREE.MeshStandardMaterial[] = []
+      const bulbHalos: THREE.Mesh[] = []
+      const bulbPositions = [
+        [cx - 1.45, 3.32, -1.35],
+        [cx + 1.45, 3.32, -1.35],
+        [cx - 1.35, 3.32, 1.45],
+      ]
+      bulbPositions.forEach(([bx, by, bz]) => {
+        const bulbGroup = new THREE.Group()
+        bulbGroup.position.set(bx, by, bz)
+
+        const cord = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.025, 0.025, 0.48, 8),
+          roofFrameMat
+        )
+        cord.position.y = 0.24
+
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.085, 0.1, 0.12, 14),
+          roofFrameMat
+        )
+        cap.position.y = 0.04
+
+        const bMat = new THREE.MeshStandardMaterial({
+          color: 0x64748b,
+          emissive: 0x000000,
+          emissiveIntensity: 0,
+          roughness: 0.25,
+        })
+        const bulbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), bMat)
+        bulbSphere.position.y = -0.14
+
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.38, 16, 12),
+          new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            transparent: true,
+            opacity: 0.34,
+          })
+        )
+        halo.position.y = -0.14
+        halo.visible = false
+
+        bulbGroup.add(cord, cap, bulbSphere, halo)
+        houseGroup.add(bulbGroup)
+        bulbMats.push(bMat)
+        bulbHalos.push(halo)
+      })
 
       // Ceiling Fan
       const rotor = new THREE.Group()
@@ -305,7 +354,8 @@ export function Interactive3DHouse({
         roomIndex: idx,
         roomId: rId,
         padMat,
-        lightMats: [lensMat],
+        bulbMats,
+        bulbHalos,
         fanRotors: [rotor],
         acStreams,
         acLedMat,
@@ -349,7 +399,11 @@ export function Interactive3DHouse({
         if (typeof roomIdx === 'number' && roomsRef.current[roomIdx]) {
           const clickedRoom = roomsRef.current[roomIdx]
           if (clickedRoom.id > 0) {
-            onSelectRoomRef.current(clickedRoom.id)
+            if (onRoomLightFocusRef.current) {
+              onRoomLightFocusRef.current(clickedRoom.id)
+            } else {
+              onSelectRoomRef.current(clickedRoom.id)
+            }
           }
         }
       }
@@ -391,13 +445,29 @@ export function Interactive3DHouse({
         const isSelected = roomId === selectedIdRef.current
         const roomDevs = devicesRef.current.filter((d) => d.room_id === roomId)
 
-        const hasLightsOn = roomDevs.some((d) => d.kind === 'light' && d.is_on)
+        const lightDevs = roomDevs.filter(
+          (d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
+        )
+        const hasAnyLightOn = lightDevs.some((d) => d.is_on)
         const hasFansOn = roomDevs.some((d) => d.kind === 'fan' && d.is_on)
         const hasAcOn = roomDevs.some((d) => d.kind === 'ac' && d.is_on)
 
         rh.padMat.opacity = isSelected ? 0.34 : 0.1
-        rh.lightMats.forEach((m) => m.color.setHex(hasLightsOn ? 0xfef08a : 0x475569))
-        rh.pointLight.intensity = hasLightsOn ? 2.4 : isSelected ? 0.85 : 0.28
+        rh.bulbMats.forEach((bMat, bIdx) => {
+          const bulbOn = lightDevs[bIdx] ? lightDevs[bIdx].is_on : hasAnyLightOn
+          if (bulbOn) {
+            bMat.color.setHex(0xfef9c3)
+            bMat.emissive.setHex(0xfacc15)
+            bMat.emissiveIntensity = 1.65
+            if (rh.bulbHalos[bIdx]) rh.bulbHalos[bIdx].visible = true
+          } else {
+            bMat.color.setHex(0x64748b)
+            bMat.emissive.setHex(0x000000)
+            bMat.emissiveIntensity = 0
+            if (rh.bulbHalos[bIdx]) rh.bulbHalos[bIdx].visible = false
+          }
+        })
+        rh.pointLight.intensity = hasAnyLightOn ? 2.6 : isSelected ? 0.55 : 0.18
 
         const fanSpeed = hasFansOn ? 10.5 : 2.2
         rh.fanRotors.forEach((r) => {
@@ -496,7 +566,11 @@ export function Interactive3DHouse({
                   <button
                     key={r.id}
                     className={`house3d-room-chip ${isSel ? 'active' : ''}`}
-                    onClick={() => r.id > 0 && onSelectRoom(r.id)}
+                    onClick={() => {
+                      if (r.id <= 0) return
+                      if (onRoomLightFocus) onRoomLightFocus(r.id)
+                      else onSelectRoom(r.id)
+                    }}
                   >
                     <span className="house3d-chip-num">{i + 1}</span>
                     <span>{r.name}</span>
