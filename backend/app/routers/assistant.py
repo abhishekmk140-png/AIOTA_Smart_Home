@@ -182,13 +182,13 @@ async def handle_assistant_command(
             suggestions=["Turn on the AC", "Turn on the fan", "Which devices are on?"],
         )
 
-    if re.search(r"\b(power|energy|watt|watts|kwh|electricity|consumption)\b", low_full) and not _detect_action(low_full):
+    if re.search(r"\b(power|energy|watt|watts|kwh|electricity|consumption|analytics)\b", low_full) and not _detect_action(low_full):
         on_devs = [d for d in all_devices if d.is_on]
         watts = sum(WATTAGE_MAP.get(d.kind, 30) for d in on_devs) + 12
         return AssistantCommandResponse(
             reply=f"Total live draw is around {watts} Watts across {len(on_devs)} active appliances.",
             intent="query",
-            navigate_tab="energy",
+            navigate_tab="analytics",
             suggestions=["Turn off everything", "Open home tab", "Activate All Relays OFF"],
         )
 
@@ -242,11 +242,11 @@ async def handle_assistant_command(
 
     # 2. Navigation Commands
     if re.search(r"\b(open|go to|show)\b", low_full):
-        if re.search(r"\benergy\b|\bpower\b|\bmeter\b", low_full):
+        if re.search(r"\b(analytics|energy|power|meter|cost)\b", low_full):
             return AssistantCommandResponse(
-                reply="Opening the Energy Monitor.",
+                reply="Opening the dedicated Analytics page.",
                 intent="navigate",
-                navigate_tab="energy",
+                navigate_tab="analytics",
                 suggestions=["What's the power consumption?", "Go home"],
             )
         if re.search(r"\b(automate|automation|rules|scenes)\b", low_full):

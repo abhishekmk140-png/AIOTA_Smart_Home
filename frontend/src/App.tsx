@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Layers, Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
-  Search, Settings, Sun, Thermometer,
-  Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
+  AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
+  Layers, Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
+  Search, Settings, ShieldCheck, Sun, Thermometer,
+  Trash2, Unlock, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
   UserCheck, Users
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
-import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import { Live3DHomeBackground } from './Live3DHomeBackground'
-import { LiveEnergyMeter } from './LiveEnergyMeter'
 import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
+import { Interactive3DHouse } from './Interactive3DHouse'
+import { NotificationsModal, type SmartAlert } from './NotificationsModal'
+import { AnalyticsView } from './AnalyticsView'
+import { DeviceTimersCard, type DeviceTimerItem } from './DeviceTimersCard'
 import aiotaLogo from './assets/aiota-logo.png'
 
-type Tab = 'home' | 'automation' | 'energy' | 'settings'
+type Tab = 'home' | 'automation' | 'analytics' | 'settings'
 
 const iconFor = (kind: string) =>
   kind === 'fan' ? Fan : kind === 'ac' ? AirVent : kind === 'socket' ? PlugZap : Lightbulb
@@ -47,6 +49,44 @@ export default function App() {
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const assistantRef = useRef<GoogleAssistantHandle | null>(null)
+
+  // Smart Notifications & Alerts
+  const [showNotifications, setShowNotifications] = useState(false)
+  const [isArmed, setIsArmed] = useState<boolean>(() => localStorage.getItem('aiota-alerts-armed') !== 'false')
+  const [smartAlerts, setSmartAlerts] = useState<SmartAlert[]>(() => [
+    {
+      id: 'init-ready',
+      title: 'AIOTA Guard Active',
+      message: 'Smart telemetry, motion monitoring, and load alerts are online.',
+      severity: 'info',
+      category: 'system',
+      createdAt: new Date().toISOString(),
+      read: true,
+    },
+  ])
+  const [tempAlertThreshold, setTempAlertThreshold] = useState<number>(() => Number(localStorage.getItem('aiota-temp-alert') || 31))
+  const [powerAlertThreshold, setPowerAlertThreshold] = useState<number>(() => Number(localStorage.getItem('aiota-power-alert') || 2200))
+  const [pushEnabled, setPushEnabled] = useState<boolean>(() => localStorage.getItem('aiota-push-alerts') === 'true')
+  const alertCooldownRef = useRef<Record<string, number>>({})
+
+  // Scheduling & Timers
+  const [timers, setTimers] = useState<DeviceTimerItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('aiota-device-timers')
+      return raw ? JSON.parse(raw) : []
+    } catch {
+      return []
+    }
+  })
+
+  // Phase 4: Diagnostics & Optional PIN Security Lock
+  const [wsConnected, setWsConnected] = useState(false)
+  const [diagReport, setDiagReport] = useState<string>('')
+  const [securityPin, setSecurityPin] = useState<string>(() => localStorage.getItem('aiota-security-pin') || '')
+  const [isLocked, setIsLocked] = useState<boolean>(() => Boolean(localStorage.getItem('aiota-security-pin')))
+  const [pinEntry, setPinEntry] = useState('')
+  const [pinSetupInput, setPinSetupInput] = useState('')
+  const [pinError, setPinError] = useState('')
 
   // Forms state
   const [roomName, setRoomName] = useState('')
@@ -148,6 +188,9 @@ export default function App() {
   useEffect(() => {
     try {
       const ws = new WebSocket(wsUrl)
+      ws.onopen = () => setWsConnected(true)
+      ws.onclose = () => setWsConnected(false)
+      ws.onerror = () => setWsConnected(false)
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data)
@@ -166,6 +209,18 @@ export default function App() {
           if (data.type === 'automation' || data.type === 'scene') {
             setToastMsg(data.message)
             setTimeout(() => setToastMsg(''), 4000)
+            setSmartAlerts((prev) => [
+              {
+                id: `ws-${Date.now()}`,
+                title: data.type === 'scene' ? 'Scene Triggered' : 'Automation Triggered',
+                message: data.message,
+                severity: 'info',
+                category: 'automation',
+                createdAt: new Date().toISOString(),
+                read: false,
+              },
+              ...prev.slice(0, 39),
+            ])
             refresh()
             return
           }
@@ -205,11 +260,88 @@ export default function App() {
   const activeCount = devices.filter((d) => d.is_on).length
   const onlineNodes = nodes.filter((n) => n.online).length
 
-  // Live Power calculations
+  // Live Power & Climate calculations
   const WATTAGE: Record<string, number> = { light: 15, fan: 65, ac: 1400, socket: 120 }
   const liveWatts = devices.reduce((sum, d) => (d.is_on ? sum + (WATTAGE[d.kind] || 30) : sum), 12)
   const todayKwh = latest?.energy_kwh ?? (liveWatts * 0.018)
-  const estimatedCost = (todayKwh * 30 * 0.12).toFixed(2)
+  const displayAqi = latest?.air_quality != null ? Math.round(latest.air_quality) : 32
+
+  // Smart Alert Rule Evaluation
+  function pushSmartAlert(key: string, alert: Omit<SmartAlert, 'id' | 'createdAt' | 'read'>) {
+    const now = Date.now()
+    if (now - (alertCooldownRef.current[key] || 0) < 120_000) return
+    alertCooldownRef.current[key] = now
+    const item: SmartAlert = {
+      ...alert,
+      id: `${key}-${now}`,
+      createdAt: new Date().toISOString(),
+      read: false,
+    }
+    setSmartAlerts((prev) => [item, ...prev.slice(0, 39)])
+    if (pushEnabled && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(`AIOTA: ${alert.title}`, { body: alert.message })
+      } catch { }
+    }
+  }
+
+  useEffect(() => {
+    if (displayTemp >= tempAlertThreshold) {
+      pushSmartAlert('high-temp', {
+        title: 'High Temperature Alert',
+        message: `Indoor temperature reached ${displayTemp}°C (threshold ${tempAlertThreshold}°C). Consider turning on AC or fans.`,
+        severity: 'warning',
+        category: 'alert',
+      })
+    }
+    if (displayAqi >= 100) {
+      pushSmartAlert('high-aqi', {
+        title: 'Air Quality Warning',
+        message: `Indoor air quality is ${displayAqi} AQI. Ventilation recommended.`,
+        severity: 'warning',
+        category: 'alert',
+      })
+    }
+    if (liveWatts >= powerAlertThreshold) {
+      pushSmartAlert('high-power', {
+        title: 'Peak Power Load Alert',
+        message: `Live consumption hit ${liveWatts}W (limit ${powerAlertThreshold}W).`,
+        severity: 'warning',
+        category: 'alert',
+      })
+    }
+    if (isArmed && isOccupied) {
+      pushSmartAlert('pir-motion', {
+        title: 'Motion Detected (Armed)',
+        message: 'PIR sensor triggered motion while motion alerts are armed.',
+        severity: 'critical',
+        category: 'alert',
+      })
+    }
+  }, [displayTemp, displayAqi, liveWatts, isArmed, isOccupied, tempAlertThreshold, powerAlertThreshold])
+
+  // Device Countdown Timer Executor (runs every 5s)
+  useEffect(() => {
+    localStorage.setItem('aiota-device-timers', JSON.stringify(timers))
+    if (timers.length === 0) return
+    const id = setInterval(() => {
+      const now = Date.now()
+      const due = timers.filter((t) => t.triggerAt <= now)
+      if (due.length === 0) return
+      setTimers((prev) => prev.filter((t) => t.triggerAt > now))
+      due.forEach((tm) => {
+        const target = devices.find((d) => d.id === tm.deviceId)
+        if (target) {
+          void toggle(target, tm.action === 'turn_on')
+          setToastMsg(`Timer executed: ${tm.deviceName} ${tm.action === 'turn_on' ? 'ON' : 'OFF'}`)
+          setTimeout(() => setToastMsg(''), 3000)
+        }
+      })
+    }, 5000)
+    return () => clearInterval(id)
+  }, [timers, devices])
+
+  const unreadAlertCount = smartAlerts.filter((a) => !a.read).length
 
   const KIND_ORDER: Record<string, number> = { light: 0, fan: 1, ac: 2, socket: 3 }
   const filteredDevices = devices
@@ -623,12 +755,36 @@ export default function App() {
             </div>
             <div className="top-icons">
               <button
+                className="icon-pill-btn"
+                style={{ position: 'relative' }}
+                title="Smart Notifications & Alerts"
+                onClick={() => setShowNotifications(true)}
+              >
+                <Bell size={17} color={unreadAlertCount > 0 ? '#f59e0b' : 'inherit'} />
+                {unreadAlertCount > 0 && (
+                  <span className="bell-badge-dot">{unreadAlertCount > 9 ? '9+' : unreadAlertCount}</span>
+                )}
+              </button>
+              <button
                 className={`icon-pill-btn ${assistantOpen ? 'active' : ''}`}
                 title="AI Voice Assistant (Google Assistant style)"
                 onClick={() => assistantRef.current?.openAndListen()}
               >
                 <Mic size={17} color="#60a5fa" />
               </button>
+              {securityPin && (
+                <button
+                  className="icon-pill-btn"
+                  title="Lock dashboard with PIN"
+                  onClick={() => {
+                    setPinEntry('')
+                    setPinError('')
+                    setIsLocked(true)
+                  }}
+                >
+                  <Lock size={16} color="var(--green)" />
+                </button>
+              )}
               <button
                 className={`icon-pill-btn ${liveBg ? 'active' : ''}`}
                 title={liveBg ? '3D Live Wallpaper Active (Click to toggle)' : 'Enable 3D Live Wallpaper'}
@@ -728,6 +884,24 @@ export default function App() {
                 </div>
               </div>
             </div>
+
+            {/* 1b. Interactive 3-Room 3D House (Click Room to Control & View Sensors) */}
+            <Interactive3DHouse
+              theme={theme}
+              rooms={rooms}
+              devices={devices}
+              nodes={nodes}
+              telemetry={telemetry}
+              selectedRoomId={selectedRoomId}
+              onSelectRoom={setSelectedRoomId}
+              onToggleDevice={toggle}
+              onToggleRoom={handleToggleRoom}
+              displayTemp={displayTemp}
+              displayHum={displayHum}
+              displayAqi={displayAqi}
+              isOccupied={isOccupied}
+              wattageMap={WATTAGE}
+            />
 
             {/* 2. Room Navigation Pills */}
             <div className="room-filter-bar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -958,18 +1132,8 @@ export default function App() {
         {/* 2. AUTOMATION TAB */}
         {tab === 'automation' && (
           <div className="app-section">
-            {/* Live Environmental Telemetry Graphs */}
-            <LiveEnvironmentGraphs
-              telemetry={telemetry}
-              currentTemp={displayTemp}
-              currentHum={displayHum}
-              currentAir={latest?.air_quality != null ? latest.air_quality : 32}
-              tempOffset={tempOffset}
-              humOffset={humOffset}
-            />
-
             {/* Smart Automation Rules */}
-            <div className="section-head-row" style={{ marginTop: 18 }}>
+            <div className="section-head-row">
               <h3>Smart Automation Rules ({rules.length})</h3>
               <button className="section-action-link" onClick={() => setShowAddRule(true)}>
                 + New Rule
@@ -1025,25 +1189,36 @@ export default function App() {
                 </div>
               )}
             </div>
+
+            {/* Scheduling & Countdown Timers */}
+            <DeviceTimersCard
+              devices={devices}
+              timers={timers}
+              onAddTimer={(tm) => {
+                setTimers((prev) => [...prev, tm])
+                setToastMsg(`Timer scheduled for ${tm.deviceName}`)
+                setTimeout(() => setToastMsg(''), 2500)
+              }}
+              onDeleteTimer={(id) => setTimers((prev) => prev.filter((t) => t.id !== id))}
+            />
           </div>
         )}
 
-        {/* 3. ENERGY TAB */}
-        {tab === 'energy' && (
-          <div className="app-section">
-            <div className="section-head-row">
-              <h3>Live Energy Meter</h3>
-            </div>
-
-            <LiveEnergyMeter
-              liveWatts={liveWatts}
-              todayKwh={todayKwh}
-              estimatedCost={estimatedCost}
-              devices={devices}
-              rooms={rooms}
-              wattageMap={WATTAGE}
-            />
-          </div>
+        {/* 3. DEDICATED ANALYTICS PAGE */}
+        {tab === 'analytics' && (
+          <AnalyticsView
+            liveWatts={liveWatts}
+            todayKwh={todayKwh}
+            devices={devices}
+            rooms={rooms}
+            telemetry={telemetry}
+            displayTemp={displayTemp}
+            displayHum={displayHum}
+            displayAqi={displayAqi}
+            tempOffset={tempOffset}
+            humOffset={humOffset}
+            wattageMap={WATTAGE}
+          />
         )}
 
         {/* 4. SETTINGS TAB (Organized 2-Column Dashboard Grid) */}
@@ -1371,6 +1546,97 @@ export default function App() {
               ))}
             </div>
 
+            {/* Production Readiness: Device Diagnostics & Security Auth */}
+            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
+              DIAGNOSTICS & SECURITY
+            </h4>
+            <div className="settings-grid">
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <h4 style={{ margin: 0, fontSize: 14 }}>System & Device Diagnostics</h4>
+                    <p style={{ margin: '2px 0 0', fontSize: 11 }}>
+                      WebSocket: <b>{wsConnected ? 'Live Connected' : 'Standby / Polling'}</b> · Latency: <b>{pingLatency || '—'}</b>
+                    </p>
+                  </div>
+                  <button
+                    className="btn-secondary"
+                    style={{ fontSize: 11, padding: '6px 11px' }}
+                    onClick={async () => {
+                      const t0 = performance.now()
+                      try {
+                        await api.nodes()
+                        const ms = Math.round(performance.now() - t0)
+                        setDiagReport(`API OK (${ms}ms) · ${nodes.filter((n) => n.online).length || rooms.length} nodes · ${devices.length} relays synced`)
+                      } catch {
+                        setDiagReport('Backend check failed — inspect tunnel/server URL')
+                      }
+                    }}
+                  >
+                    Run Diagnostics
+                  </button>
+                </div>
+                {diagReport && (
+                  <div style={{ fontSize: 11, color: 'var(--green)', background: 'var(--panel)', padding: '7px 10px', borderRadius: 8 }}>
+                    {diagReport}
+                  </div>
+                )}
+              </div>
+
+              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {securityPin ? <Lock size={16} color="var(--green)" /> : <Unlock size={16} color="var(--muted)" />}
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: 14 }}>Dashboard PIN Security</h4>
+                      <p style={{ margin: '2px 0 0', fontSize: 11 }}>
+                        {securityPin ? 'PIN Protection Active' : 'Optional 4-digit access PIN'}
+                      </p>
+                    </div>
+                  </div>
+                  {securityPin && (
+                    <button
+                      className="btn-secondary"
+                      style={{ fontSize: 11, padding: '5px 10px', color: 'var(--red)' }}
+                      onClick={() => {
+                        setSecurityPin('')
+                        localStorage.removeItem('aiota-security-pin')
+                        setToastMsg('PIN protection removed')
+                        setTimeout(() => setToastMsg(''), 2200)
+                      }}
+                    >
+                      Disable PIN
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="sheet-input"
+                    style={{ marginBottom: 0, flex: 1 }}
+                    type="password"
+                    maxLength={6}
+                    value={pinSetupInput}
+                    onChange={(e) => setPinSetupInput(e.target.value.replace(/\D/g, ''))}
+                    placeholder={securityPin ? 'Enter new 4-digit PIN...' : 'Set 4-digit PIN (e.g. 1234)'}
+                  />
+                  <button
+                    className="btn-primary"
+                    style={{ padding: '8px 14px' }}
+                    disabled={pinSetupInput.length < 4}
+                    onClick={() => {
+                      setSecurityPin(pinSetupInput)
+                      localStorage.setItem('aiota-security-pin', pinSetupInput)
+                      setPinSetupInput('')
+                      setToastMsg('Dashboard PIN Lock enabled!')
+                      setTimeout(() => setToastMsg(''), 2500)
+                    }}
+                  >
+                    Save PIN
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div style={{ marginTop: 18 }}>
               <button className="btn-secondary" style={{ width: '100%' }} onClick={() => openAddDevice()}>
                 + Register New Appliance
@@ -1403,14 +1669,14 @@ export default function App() {
           {tab === 'automation' && <span className="nav-active-pip" />}
         </button>
         <button
-          className={`nav-tab-btn ${tab === 'energy' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('energy')}
+          className={`nav-tab-btn ${tab === 'analytics' ? 'active' : ''}`}
+          onClick={() => handleSelectTab('analytics')}
         >
           <div className="nav-icon-wrapper">
-            <Zap size={20} />
+            <BarChart3 size={20} />
           </div>
-          <span>Energy</span>
-          {tab === 'energy' && <span className="nav-active-pip" />}
+          <span>Analytics</span>
+          {tab === 'analytics' && <span className="nav-active-pip" />}
         </button>
         <button
           className={`nav-tab-btn ${tab === 'settings' ? 'active' : ''}`}
@@ -1811,6 +2077,100 @@ export default function App() {
               <button className="btn-secondary" onClick={() => setShowAddRule(false)}>Cancel</button>
               <button className="btn-primary" onClick={handleCreateRule}>Save Rule</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Smart Notifications & Alerts Center */}
+      <NotificationsModal
+        open={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        alerts={smartAlerts}
+        activities={activities}
+        onMarkAllRead={() => setSmartAlerts((prev) => prev.map((a) => ({ ...a, read: true })))}
+        onClearAlerts={() => setSmartAlerts([])}
+        securityArmed={isArmed}
+        onToggleSecurityArmed={() => {
+          setIsArmed((v) => {
+            const next = !v
+            localStorage.setItem('aiota-alerts-armed', String(next))
+            return next
+          })
+        }}
+        tempAlertThreshold={tempAlertThreshold}
+        onChangeTempThreshold={(v) => {
+          setTempAlertThreshold(v)
+          localStorage.setItem('aiota-temp-alert', String(v))
+        }}
+        powerAlertThreshold={powerAlertThreshold}
+        onChangePowerThreshold={(v) => {
+          setPowerAlertThreshold(v)
+          localStorage.setItem('aiota-power-alert', String(v))
+        }}
+        pushEnabled={pushEnabled}
+        onEnablePush={async () => {
+          if (typeof Notification === 'undefined') {
+            setError('Browser notifications are unavailable in this browser.')
+            return
+          }
+          const perm = await Notification.requestPermission()
+          const ok = perm === 'granted'
+          setPushEnabled(ok)
+          localStorage.setItem('aiota-push-alerts', String(ok))
+          setToastMsg(ok ? 'Browser push alerts enabled' : 'Push permission denied')
+          setTimeout(() => setToastMsg(''), 2500)
+        }}
+      />
+
+      {/* Optional Dashboard PIN Lock Screen */}
+      {isLocked && securityPin && (
+        <div className="pin-lock-overlay">
+          <div className="pin-lock-card">
+            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(99, 102, 241, 0.18)', color: 'var(--accent-light)', display: 'grid', placeItems: 'center', margin: '0 auto 12px' }}>
+              <ShieldCheck size={24} />
+            </div>
+            <h3 style={{ margin: '0 0 6px' }}>AIOTA Security Lock</h3>
+            <p style={{ margin: '0 0 14px', fontSize: 12, color: 'var(--muted)' }}>
+              Enter your security PIN to access controls
+            </p>
+            <input
+              className="sheet-input"
+              type="password"
+              maxLength={6}
+              autoFocus
+              style={{ textAlign: 'center', letterSpacing: 6, fontSize: 18 }}
+              value={pinEntry}
+              onChange={(e) => {
+                setPinError('')
+                setPinEntry(e.target.value.replace(/\D/g, ''))
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  if (pinEntry === securityPin) {
+                    setIsLocked(false)
+                    setPinEntry('')
+                  } else {
+                    setPinError('Incorrect PIN')
+                  }
+                }
+              }}
+              placeholder="••••"
+            />
+            {pinError && <p style={{ color: 'var(--red)', fontSize: 12, margin: '0 0 10px' }}>{pinError}</p>}
+            <button
+              className="btn-primary"
+              style={{ width: '100%' }}
+              onClick={() => {
+                if (pinEntry === securityPin) {
+                  setIsLocked(false)
+                  setPinEntry('')
+                } else {
+                  setPinError('Incorrect PIN')
+                }
+              }}
+            >
+              Unlock Dashboard
+            </button>
           </div>
         </div>
       )}
