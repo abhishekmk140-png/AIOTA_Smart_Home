@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Lightbulb, Lock, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
-  Search, Settings, ShieldCheck, Sun, Thermometer,
-  Trash2, Unlock, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
+  Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
+  Search, Settings, Sun, Thermometer,
+  Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
@@ -76,15 +76,6 @@ export default function App() {
     }
   })
 
-  // Phase 4: Diagnostics & Optional PIN Security Lock
-  const [wsConnected, setWsConnected] = useState(false)
-  const [diagReport, setDiagReport] = useState<string>('')
-  const [securityPin, setSecurityPin] = useState<string>(() => localStorage.getItem('aiota-security-pin') || '')
-  const [isLocked, setIsLocked] = useState<boolean>(() => Boolean(localStorage.getItem('aiota-security-pin')))
-  const [pinEntry, setPinEntry] = useState('')
-  const [pinSetupInput, setPinSetupInput] = useState('')
-  const [pinError, setPinError] = useState('')
-
   // Forms state
   const [roomName, setRoomName] = useState('')
   const [sceneName, setSceneName] = useState('')
@@ -133,15 +124,15 @@ export default function App() {
   const [isTestingEsp32, setIsTestingEsp32] = useState(false)
 
   // Temperature & Humidity Sensor Calibration Offsets
-  const [tempOffset, setTempOffset] = useState<number>(() => {
+  const tempOffset = (() => {
     const s = localStorage.getItem('aiota-temp-offset')
     return s ? parseFloat(s) : -1.5
-  })
-  const [humOffset, setHumOffset] = useState<number>(() => {
+  })()
+  const humOffset = (() => {
     const s = localStorage.getItem('aiota-hum-offset')
     return s ? parseFloat(s) : 0
-  })
-  const [pirInverted, setPirInverted] = useState<boolean>(() => localStorage.getItem('aiota-pir-inverted') === 'true')
+  })()
+  const pirInverted = localStorage.getItem('aiota-pir-inverted') === 'true'
 
   async function refresh() {
     try {
@@ -185,9 +176,6 @@ export default function App() {
   useEffect(() => {
     try {
       const ws = new WebSocket(wsUrl)
-      ws.onopen = () => setWsConnected(true)
-      ws.onclose = () => setWsConnected(false)
-      ws.onerror = () => setWsConnected(false)
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data)
@@ -780,19 +768,6 @@ export default function App() {
               >
                 <Mic size={17} color="#60a5fa" />
               </button>
-              {securityPin && (
-                <button
-                  className="icon-pill-btn"
-                  title="Lock dashboard with PIN"
-                  onClick={() => {
-                    setPinEntry('')
-                    setPinError('')
-                    setIsLocked(true)
-                  }}
-                >
-                  <Lock size={16} color="var(--green)" />
-                </button>
-              )}
               <button className="icon-pill-btn" title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
                 {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
@@ -1315,104 +1290,6 @@ export default function App() {
               </div>
             </div>
 
-            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
-              SENSORS & CALIBRATION
-            </h4>
-            <div className="settings-grid">
-              {/* Sensor Calibration & Accuracy Tuning */}
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-                <div>
-                  <h4 style={{ margin: 0 }}>Temperature & Humidity Calibration</h4>
-                  <p style={{ margin: '3px 0 0' }}>Compensate for PCB heat or sensor variation</p>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <small style={{ color: 'var(--muted)', fontSize: 10, fontWeight: 700 }}>Temp Offset</small>
-                      <b style={{ color: 'var(--orange)', fontSize: 11 }}>{tempOffset > 0 ? `+${tempOffset}` : tempOffset}°C</b>
-                    </div>
-                    <input
-                      type="range"
-                      min="-6.0"
-                      max="6.0"
-                      step="0.5"
-                      value={tempOffset}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value)
-                        setTempOffset(v)
-                        localStorage.setItem('aiota-temp-offset', String(v))
-                      }}
-                      style={{ width: '100%', accentColor: 'var(--orange)' }}
-                    />
-                  </div>
-
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <small style={{ color: 'var(--muted)', fontSize: 10, fontWeight: 700 }}>Humidity Offset</small>
-                      <b style={{ color: 'var(--cyan)', fontSize: 11 }}>{humOffset > 0 ? `+${humOffset}` : humOffset}%</b>
-                    </div>
-                    <input
-                      type="range"
-                      min="-25"
-                      max="25"
-                      step="1"
-                      value={humOffset}
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value, 10)
-                        setHumOffset(v)
-                        localStorage.setItem('aiota-hum-offset', String(v))
-                      }}
-                      style={{ width: '100%', accentColor: 'var(--cyan)' }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    className="btn-secondary"
-                    style={{ fontSize: 11, padding: '6px 12px' }}
-                    onClick={() => {
-                      setTempOffset(-1.5)
-                      setHumOffset(0)
-                      localStorage.setItem('aiota-temp-offset', '-1.5')
-                      localStorage.setItem('aiota-hum-offset', '0')
-                      setToastMsg('Reset sensor calibration to default (-1.5°C PCB offset)')
-                    }}
-                  >
-                    Reset Calibration
-                  </button>
-                </div>
-              </div>
-
-              {/* PIR Motion Sensor Wiring & Mode */}
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: 14 }}>PIR Motion Sensor (GPIO 4)</h4>
-                    <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
-                      Header H1 Pin 15 · Signal Logic Mode
-                    </p>
-                  </div>
-                  <button
-                    className={`master-chip ${pirInverted ? 'on' : ''}`}
-                    style={{ fontSize: 11, padding: '5px 12px', height: 'auto', borderRadius: 8 }}
-                    onClick={() => {
-                      const nv = !pirInverted
-                      setPirInverted(nv)
-                      localStorage.setItem('aiota-pir-inverted', String(nv))
-                      setToastMsg(`PIR logic set to ${nv ? 'Active-LOW (Inverted)' : 'Active-HIGH (Standard)'}`)
-                    }}
-                  >
-                    {pirInverted ? '⚡ Active-LOW (Inverted)' : '⚡ Active-HIGH (Standard)'}
-                  </button>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', background: 'var(--panel)', padding: '8px 10px', borderRadius: 8, lineHeight: 1.45 }}>
-                  <b>Wiring:</b> VCC ➔ Pin 1 (5V) · GND ➔ Pin 3 (GND) · OUT ➔ <b>Pin 15 (GPIO 4)</b>. Avoid Pin 4 (3.3V rail).
-                </div>
-              </div>
-            </div>
-
             {/* Hardware Nodes */}
             <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>ESP32-S3 NODES</h4>
             <div className="nodes-grid">
@@ -1448,97 +1325,6 @@ export default function App() {
                   </span>
                 </div>
               ))}
-            </div>
-
-            {/* Production Readiness: Device Diagnostics & Security Auth */}
-            <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
-              DIAGNOSTICS & SECURITY
-            </h4>
-            <div className="settings-grid">
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: 14 }}>System & Device Diagnostics</h4>
-                    <p style={{ margin: '2px 0 0', fontSize: 11 }}>
-                      WebSocket: <b>{wsConnected ? 'Live Connected' : 'Standby / Polling'}</b> · Latency: <b>{pingLatency || '—'}</b>
-                    </p>
-                  </div>
-                  <button
-                    className="btn-secondary"
-                    style={{ fontSize: 11, padding: '6px 11px' }}
-                    onClick={async () => {
-                      const t0 = performance.now()
-                      try {
-                        await api.nodes()
-                        const ms = Math.round(performance.now() - t0)
-                        setDiagReport(`API OK (${ms}ms) · ${nodes.filter((n) => n.online).length || rooms.length} nodes · ${devices.length} relays synced`)
-                      } catch {
-                        setDiagReport('Backend check failed — inspect tunnel/server URL')
-                      }
-                    }}
-                  >
-                    Run Diagnostics
-                  </button>
-                </div>
-                {diagReport && (
-                  <div style={{ fontSize: 11, color: 'var(--green)', background: 'var(--panel)', padding: '7px 10px', borderRadius: 8 }}>
-                    {diagReport}
-                  </div>
-                )}
-              </div>
-
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {securityPin ? <Lock size={16} color="var(--green)" /> : <Unlock size={16} color="var(--muted)" />}
-                    <div>
-                      <h4 style={{ margin: 0, fontSize: 14 }}>Dashboard PIN Security</h4>
-                      <p style={{ margin: '2px 0 0', fontSize: 11 }}>
-                        {securityPin ? 'PIN Protection Active' : 'Optional 4-digit access PIN'}
-                      </p>
-                    </div>
-                  </div>
-                  {securityPin && (
-                    <button
-                      className="btn-secondary"
-                      style={{ fontSize: 11, padding: '5px 10px', color: 'var(--red)' }}
-                      onClick={() => {
-                        setSecurityPin('')
-                        localStorage.removeItem('aiota-security-pin')
-                        setToastMsg('PIN protection removed')
-                        setTimeout(() => setToastMsg(''), 2200)
-                      }}
-                    >
-                      Disable PIN
-                    </button>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    className="sheet-input"
-                    style={{ marginBottom: 0, flex: 1 }}
-                    type="password"
-                    maxLength={6}
-                    value={pinSetupInput}
-                    onChange={(e) => setPinSetupInput(e.target.value.replace(/\D/g, ''))}
-                    placeholder={securityPin ? 'Enter new 4-digit PIN...' : 'Set 4-digit PIN (e.g. 1234)'}
-                  />
-                  <button
-                    className="btn-primary"
-                    style={{ padding: '8px 14px' }}
-                    disabled={pinSetupInput.length < 4}
-                    onClick={() => {
-                      setSecurityPin(pinSetupInput)
-                      localStorage.setItem('aiota-security-pin', pinSetupInput)
-                      setPinSetupInput('')
-                      setToastMsg('Dashboard PIN Lock enabled!')
-                      setTimeout(() => setToastMsg(''), 2500)
-                    }}
-                  >
-                    Save PIN
-                  </button>
-                </div>
-              </div>
             </div>
 
             <div style={{ marginTop: 18 }}>
@@ -2025,59 +1811,6 @@ export default function App() {
           setTimeout(() => setToastMsg(''), 2500)
         }}
       />
-
-      {/* Optional Dashboard PIN Lock Screen */}
-      {isLocked && securityPin && (
-        <div className="pin-lock-overlay">
-          <div className="pin-lock-card">
-            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(99, 102, 241, 0.18)', color: 'var(--accent-light)', display: 'grid', placeItems: 'center', margin: '0 auto 12px' }}>
-              <ShieldCheck size={24} />
-            </div>
-            <h3 style={{ margin: '0 0 6px' }}>AIOTA Security Lock</h3>
-            <p style={{ margin: '0 0 14px', fontSize: 12, color: 'var(--muted)' }}>
-              Enter your security PIN to access controls
-            </p>
-            <input
-              className="sheet-input"
-              type="password"
-              maxLength={6}
-              autoFocus
-              style={{ textAlign: 'center', letterSpacing: 6, fontSize: 18 }}
-              value={pinEntry}
-              onChange={(e) => {
-                setPinError('')
-                setPinEntry(e.target.value.replace(/\D/g, ''))
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (pinEntry === securityPin) {
-                    setIsLocked(false)
-                    setPinEntry('')
-                  } else {
-                    setPinError('Incorrect PIN')
-                  }
-                }
-              }}
-              placeholder="••••"
-            />
-            {pinError && <p style={{ color: 'var(--red)', fontSize: 12, margin: '0 0 10px' }}>{pinError}</p>}
-            <button
-              className="btn-primary"
-              style={{ width: '100%' }}
-              onClick={() => {
-                if (pinEntry === securityPin) {
-                  setIsLocked(false)
-                  setPinEntry('')
-                } else {
-                  setPinError('Incorrect PIN')
-                }
-              }}
-            >
-              Unlock Dashboard
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Google Assistant-Style AI Voice Command */}
       <GoogleAssistant
