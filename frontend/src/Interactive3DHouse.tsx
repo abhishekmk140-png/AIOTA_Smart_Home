@@ -754,9 +754,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
           <Box size={16} color="var(--accent-light)" />
           <div>
             <h3 style={{ margin: 0, fontSize: 14 }}>Interactive 3D Smart House</h3>
-            <small style={{ color: 'var(--muted)', fontSize: 11 }}>
-              Click any of the 3 rooms in 3D to switch LED bulbs, inspect sensors & control appliances
-            </small>
           </div>
         </div>
       </div>

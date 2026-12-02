@@ -11,6 +11,7 @@ import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
 import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
 import { AnalyticsView } from './AnalyticsView'
+import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import { DeviceTimersCard, type DeviceTimerItem } from './DeviceTimersCard'
 import aiotaLogo from './assets/aiota-logo.png'
 
@@ -1061,8 +1062,18 @@ export default function App() {
         {/* 2. AUTOMATION TAB */}
         {tab === 'automation' && (
           <div className="app-section">
+            {/* Live Temperature & Humidity Graphs */}
+            <LiveEnvironmentGraphs
+              telemetry={telemetry}
+              currentTemp={displayTemp}
+              currentHum={displayHum}
+              currentAir={displayAqi}
+              tempOffset={tempOffset}
+              humOffset={humOffset}
+            />
+
             {/* Smart Automation Rules */}
-            <div className="section-head-row">
+            <div className="section-head-row" style={{ marginTop: 18 }}>
               <h3>Smart Automation Rules ({rules.length})</h3>
               <button className="section-action-link" onClick={() => setShowAddRule(true)}>
                 + New Rule
