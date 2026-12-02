@@ -45,15 +45,31 @@ export function AnalyticsView({
   const estMonthlyCost = (estDailyKwh * 30 * tariffRate).toFixed(2)
   const estYearlyCost = (estDailyKwh * 365 * tariffRate).toFixed(0)
 
+  const [loadRange, setLoadRange] = useState<'48h' | 'live'>('48h')
+
   // Room-wise Energy Distribution Data
   const roomBreakdown = useMemo(() => {
+    const simulated48h: Record<string, { avg: number; peak: number }> = {
+      'THE GALLERY': { avg: 445, peak: 1290 },
+      'ENGINEERING HUB': { avg: 650, peak: 1480 },
+      CONFERENCE: { avg: 105, peak: 155 },
+    }
     return rooms.map((r) => {
       const rDevs = devices.filter((d) => d.room_id === r.id)
       const activeWatts = rDevs.reduce((s, d) => (d.is_on ? s + (wattageMap[d.kind] || 30) : s), 0)
       const maxWatts = rDevs.reduce((s, d) => s + (wattageMap[d.kind] || 30), 0)
+      const key = r.name.trim().toUpperCase()
+      const profile = simulated48h[key] || {
+        avg: Math.round(maxWatts * 0.35),
+        peak: Math.round(maxWatts * 0.8),
+      }
+      const avgWatts = Math.min(maxWatts, Math.max(activeWatts, profile.avg))
+      const peakWatts = Math.min(maxWatts, Math.max(activeWatts, profile.peak))
       return {
-        name: r.name.length > 14 ? r.name.slice(0, 12) + '..' : r.name,
+        name: r.name.length > 16 ? r.name.slice(0, 14) + '..' : r.name,
         activeWatts,
+        avgWatts,
+        peakWatts,
         capacityWatts: maxWatts,
       }
     })
@@ -127,26 +143,63 @@ export function AnalyticsView({
       {/* 2. Room Power Breakdown */}
       <div style={{ marginTop: 14 }}>
         <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ margin: 0, fontSize: 14 }}>Room-Wise Power Load (Watts)</h4>
-            <span className="node-pulse-badge" style={{ fontSize: 10 }}>LIVE</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h4 style={{ margin: 0, fontSize: 14 }}>Room-Wise Power Load (Watts)</h4>
+              <small style={{ color: 'var(--muted)', fontSize: 11 }}>
+                {loadRange === '48h'
+                  ? '48-hour average vs peak wattage across zones'
+                  : 'Live active wattage vs room capacity'}
+              </small>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                className={`master-chip ${loadRange === '48h' ? 'on' : ''}`}
+                style={{ height: 'auto', padding: '4px 10px', fontSize: 11 }}
+                onClick={() => setLoadRange('48h')}
+              >
+                48 Hours
+              </button>
+              <button
+                className={`master-chip ${loadRange === 'live' ? 'on' : ''}`}
+                style={{ height: 'auto', padding: '4px 10px', fontSize: 11 }}
+                onClick={() => setLoadRange('live')}
+              >
+                Live
+              </button>
+            </div>
           </div>
-          <div style={{ width: '100%', height: 190 }}>
+          <div style={{ width: '100%', height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={roomBreakdown}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                <XAxis dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 11 }} />
-                <YAxis tick={{ fill: 'var(--muted)', fontSize: 11 }} />
+              <BarChart data={roomBreakdown} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+                <XAxis dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip
+                  cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
                   contentStyle={{
                     background: 'var(--panel)',
-                    border: '1px solid var(--line)',
+                    border: '1px solid var(--line-light)',
                     borderRadius: 10,
                     fontSize: 12,
+                    color: 'var(--text)',
+                    boxShadow: 'var(--shadow)',
                   }}
+                  labelStyle={{ color: 'var(--text)', fontWeight: 700, marginBottom: 4 }}
+                  itemStyle={{ fontSize: 12 }}
                 />
-                <Bar dataKey="activeWatts" name="Active (W)" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="capacityWatts" name="Max Capacity (W)" fill="rgba(148,163,184,0.28)" radius={[6, 6, 0, 0]} />
+                {loadRange === '48h' ? (
+                  <>
+                    <Bar dataKey="avgWatts" name="48h Avg (W)" fill="#6366f1" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="peakWatts" name="48h Peak (W)" fill="#10b981" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="capacityWatts" name="Max Capacity (W)" fill="rgba(148,163,184,0.32)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                  </>
+                ) : (
+                  <>
+                    <Bar dataKey="activeWatts" name="Active (W)" fill="#6366f1" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="capacityWatts" name="Max Capacity (W)" fill="rgba(148,163,184,0.32)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                  </>
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>
