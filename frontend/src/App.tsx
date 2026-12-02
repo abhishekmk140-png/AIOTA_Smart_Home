@@ -6,13 +6,11 @@ import {
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
-import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
+import type { Room, Device, Telemetry, Activity, Scene, NodeStatus } from './types'
 import { GoogleAssistant, type GoogleAssistantHandle } from './GoogleAssistant'
 import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
 import { AnalyticsView } from './AnalyticsView'
-import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
-import { DeviceTimersCard, type DeviceTimerItem } from './DeviceTimersCard'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'analytics' | 'settings'
@@ -88,7 +86,6 @@ export default function App() {
   const [devices, setDevices] = useState<Device[]>([])
   const [telemetry, setTelemetry] = useState<Telemetry[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
-  const [rules, setRules] = useState<AutomationRule[]>([])
   const [scenes, setScenes] = useState<Scene[]>([])
   const [nodes, setNodes] = useState<NodeStatus[]>([])
   const [error, setError] = useState('')
@@ -98,7 +95,6 @@ export default function App() {
   const [showRoomConfig, setShowRoomConfig] = useState(false)
   const [showAddScene, setShowAddScene] = useState(false)
   const [editingScene, setEditingScene] = useState<Scene | null>(null)
-  const [showAddRule, setShowAddRule] = useState(false)
   const [showDeviceModal, setShowDeviceModal] = useState(false)
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
   const [assistantOpen, setAssistantOpen] = useState(false)
@@ -123,16 +119,6 @@ export default function App() {
   const [pushEnabled, setPushEnabled] = useState<boolean>(() => localStorage.getItem('aiota-push-alerts') === 'true')
   const alertCooldownRef = useRef<Record<string, number>>({})
 
-  // Scheduling & Timers
-  const [timers, setTimers] = useState<DeviceTimerItem[]>(() => {
-    try {
-      const raw = localStorage.getItem('aiota-device-timers')
-      return raw ? JSON.parse(raw) : []
-    } catch {
-      return []
-    }
-  })
-
   // Forms state
   const [roomName, setRoomName] = useState('')
   const [sceneName, setSceneName] = useState('')
@@ -146,13 +132,6 @@ export default function App() {
   const [devNodeId, setDevNodeId] = useState('aiota-living')
   const [devRoomId, setDevRoomId] = useState<number | null>(null)
   const [devIp, setDevIp] = useState('')
-
-  const [newRuleName, setNewRuleName] = useState('')
-  const [newRuleSensor, setNewRuleSensor] = useState('temperature')
-  const [newRuleOp, setNewRuleOp] = useState('>')
-  const [newRuleThreshold, setNewRuleThreshold] = useState('28')
-  const [newRuleDevice, setNewRuleDevice] = useState<number>(0)
-  const [newRuleAction, setNewRuleAction] = useState('turn_on')
 
   // Settings Wi-Fi & Host state
   const [wifiSsid, setWifiSsid] = useState('Airtel_AIOTA.tech')
@@ -193,12 +172,11 @@ export default function App() {
 
   async function refresh() {
     try {
-      const [r, d, t, a, rul, scn, nds] = await Promise.all([
+      const [r, d, t, a, scn, nds] = await Promise.all([
         api.rooms(),
         api.devices(),
         api.telemetry(),
         api.activities(),
-        api.rules().catch(() => []),
         api.scenes().catch(() => []),
         api.nodes().catch(() => []),
       ])
@@ -214,11 +192,9 @@ export default function App() {
       }
       setTelemetry(t)
       setActivities(a)
-      setRules(rul)
       setScenes(scn)
       setNodes(nds)
       setError('')
-      if (d.length && !newRuleDevice) setNewRuleDevice(d[0].id)
     } catch {
       console.warn('Backend sync paused, retrying...')
     }
@@ -347,27 +323,6 @@ export default function App() {
       })
     }
   }, [displayTemp, liveWatts, isArmed, isOccupied, tempAlertThreshold, powerAlertThreshold])
-
-  // Device Countdown Timer Executor (runs every 5s)
-  useEffect(() => {
-    localStorage.setItem('aiota-device-timers', JSON.stringify(timers))
-    if (timers.length === 0) return
-    const id = setInterval(() => {
-      const now = Date.now()
-      const due = timers.filter((t) => t.triggerAt <= now)
-      if (due.length === 0) return
-      setTimers((prev) => prev.filter((t) => t.triggerAt > now))
-      due.forEach((tm) => {
-        const target = devices.find((d) => d.id === tm.deviceId)
-        if (target) {
-          void toggle(target, tm.action === 'turn_on')
-          setToastMsg(`Timer executed: ${tm.deviceName} ${tm.action === 'turn_on' ? 'ON' : 'OFF'}`)
-          setTimeout(() => setToastMsg(''), 3000)
-        }
-      })
-    }, 5000)
-    return () => clearInterval(id)
-  }, [timers, devices])
 
   const unreadAlertCount = smartAlerts.filter((a) => !a.read).length
 
@@ -650,44 +605,6 @@ export default function App() {
       await refresh()
     } catch {
       setError('Could not create room')
-    }
-  }
-
-  async function handleToggleRule(ruleId: number) {
-    try {
-      await api.toggleRule(ruleId)
-      await refresh()
-    } catch {
-      setError('Failed to toggle rule')
-    }
-  }
-
-  async function handleDeleteRule(ruleId: number) {
-    try {
-      await api.deleteRule(ruleId)
-      await refresh()
-    } catch {
-      setError('Failed to delete rule')
-    }
-  }
-
-  async function handleCreateRule() {
-    if (!newRuleName.trim() || !newRuleDevice) return
-    try {
-      await api.createRule({
-        name: newRuleName.trim(),
-        sensor: newRuleSensor,
-        operator: newRuleOp,
-        threshold_value: parseFloat(newRuleThreshold) || 0,
-        target_device_id: newRuleDevice,
-        action: newRuleAction,
-        is_enabled: true,
-      })
-      setShowAddRule(false)
-      setNewRuleName('')
-      await refresh()
-    } catch {
-      setError('Failed to create rule')
     }
   }
 
@@ -1045,84 +962,52 @@ export default function App() {
         {/* 2. AUTOMATION TAB */}
         {tab === 'automation' && (
           <div className="app-section">
-            {/* Live Temperature & Humidity Graphs */}
-            <LiveEnvironmentGraphs
-              telemetry={telemetry}
-              currentTemp={displayTemp}
-              currentHum={displayHum}
-              tempOffset={tempOffset}
-              humOffset={humOffset}
-            />
-
-            {/* Smart Automation Rules */}
-            <div className="section-head-row" style={{ marginTop: 18 }}>
-              <h3>Smart Automation Rules ({rules.length})</h3>
-              <button className="section-action-link" onClick={() => setShowAddRule(true)}>
-                + New Rule
+            <div className="section-head-row">
+              <h3>Automation Scenes ({scenes.length})</h3>
+              <button className="section-action-link" onClick={() => openSceneModal()}>
+                + New Scene
               </button>
             </div>
 
-            <div style={{ display: 'grid', gap: 10 }}>
-              {rules.map((rule) => (
-                <div key={rule.id} className="room-master-card" style={{ marginBottom: 0 }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <h4 style={{ margin: 0 }}>{rule.name}</h4>
-                      <span
-                        className="node-pulse-badge"
-                        style={{
-                          fontSize: 10,
-                          padding: '2px 8px',
-                          color: rule.is_enabled ? 'var(--green)' : 'var(--muted)',
-                          borderColor: rule.is_enabled ? 'rgba(16,185,129,0.3)' : 'var(--line)',
-                        }}
+            {scenes.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+                {scenes.map((s) => {
+                  const SIcon = sceneIconFor(s.icon)
+                  return (
+                    <div key={s.id} className="mobile-scene-card" style={{ width: '100%' }}>
+                      <div className="scene-card-top">
+                        <div className="scene-icon-bubble">
+                          <SIcon size={16} />
+                        </div>
+                        <button
+                          className="icon-pill-btn"
+                          style={{ width: 26, height: 26 }}
+                          title="Configure scene rooms & actions"
+                          onClick={() => openSceneModal(s)}
+                        >
+                          <Sliders size={12} />
+                        </button>
+                      </div>
+                      <div onClick={() => handleApplyScene(s.id)} style={{ cursor: 'pointer' }}>
+                        <b>{s.name}</b>
+                        <span>{s.actions.length} channels configured</span>
+                      </div>
+                      <button
+                        className="master-chip on"
+                        style={{ marginTop: 8, width: '100%', padding: '6px 0', fontSize: 11 }}
+                        onClick={() => handleApplyScene(s.id)}
                       >
-                        {rule.is_enabled ? 'ENABLED' : 'PAUSED'}
-                      </span>
+                        ACTIVATE
+                      </button>
                     </div>
-                    <p style={{ margin: '4px 0 0' }}>
-                      If <b>{rule.sensor}</b> {rule.operator} <b>{rule.threshold_value}</b> →{' '}
-                      <b>{rule.action === 'turn_on' ? 'Turn ON' : 'Turn OFF'}</b>{' '}
-                      {rule.target_device?.name || `Device #${rule.target_device_id}`}
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div
-                      className={`mobile-toggle ${rule.is_enabled ? 'on' : ''}`}
-                      onClick={() => handleToggleRule(rule.id)}
-                      title={rule.is_enabled ? 'Pause rule' : 'Enable rule'}
-                    >
-                      <span />
-                    </div>
-                    <button
-                      className="icon-pill-btn"
-                      style={{ color: 'var(--red)', width: 32, height: 32 }}
-                      title="Delete rule"
-                      onClick={() => handleDeleteRule(rule.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {rules.length === 0 && (
-                <div className="room-master-card" style={{ justifyContent: 'center', color: 'var(--muted)', fontSize: 12 }}>
-                  No automation rules configured yet. Tap "+ New Rule" to automate appliances by temperature, humidity, or PIR motion.
-                </div>
-              )}
-            </div>
-
-            {/* Scheduling & Countdown Timers */}
-            <DeviceTimersCard
-              devices={devices}
-              timers={timers}
-              onAddTimer={(tm) => {
-                setTimers((prev) => [...prev, tm])
-                setToastMsg(`Timer scheduled for ${tm.deviceName}`)
-                setTimeout(() => setToastMsg(''), 2500)
-              }}
-              onDeleteTimer={(id) => setTimers((prev) => prev.filter((t) => t.id !== id))}
-            />
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="room-master-card" style={{ justifyContent: 'center', color: 'var(--muted)', fontSize: 12 }}>
+                No scenes configured yet. Tap "+ New Scene" to group appliances across rooms for one-tap control.
+              </div>
+            )}
           </div>
         )}
 
@@ -1133,11 +1018,8 @@ export default function App() {
             todayKwh={todayKwh}
             devices={devices}
             rooms={rooms}
-            telemetry={telemetry}
             displayTemp={displayTemp}
             displayHum={displayHum}
-            tempOffset={tempOffset}
-            humOffset={humOffset}
             wattageMap={WATTAGE}
           />
         )}
@@ -1721,63 +1603,6 @@ export default function App() {
             <div className="sheet-actions">
               <button className="btn-secondary" onClick={() => setShowAddScene(false)}>Cancel</button>
               <button className="btn-primary" onClick={handleSaveScene}>Save Scene</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. Create Rule Sheet */}
-      {showAddRule && (
-        <div className="bottom-sheet-backdrop" onClick={() => setShowAddRule(false)}>
-          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <div className="sheet-head">
-              <h3>Create Automation Rule</h3>
-              <button onClick={() => setShowAddRule(false)}><X size={18} /></button>
-            </div>
-
-            <input
-              className="sheet-input"
-              value={newRuleName}
-              onChange={(e) => setNewRuleName(e.target.value)}
-              placeholder="Rule Name (e.g. Turn Fan ON when Hot)"
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 1fr', gap: 8, marginBottom: 12 }}>
-              <select className="sheet-input" style={{ marginBottom: 0 }} value={newRuleSensor} onChange={(e) => setNewRuleSensor(e.target.value)}>
-                <option value="temperature">Temp (°C)</option>
-                <option value="humidity">Humidity (%)</option>
-                <option value="motion">Motion</option>
-              </select>
-              <select className="sheet-input" style={{ marginBottom: 0 }} value={newRuleOp} onChange={(e) => setNewRuleOp(e.target.value)}>
-                <option value=">">&gt;</option>
-                <option value="<">&lt;</option>
-                <option value="==">==</option>
-              </select>
-              <input
-                className="sheet-input"
-                style={{ marginBottom: 0 }}
-                type="number"
-                value={newRuleThreshold}
-                onChange={(e) => setNewRuleThreshold(e.target.value)}
-              />
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8, marginBottom: 16 }}>
-              <select className="sheet-input" style={{ marginBottom: 0 }} value={newRuleDevice} onChange={(e) => setNewRuleDevice(Number(e.target.value))}>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
-                ))}
-              </select>
-              <select className="sheet-input" style={{ marginBottom: 0 }} value={newRuleAction} onChange={(e) => setNewRuleAction(e.target.value)}>
-                <option value="turn_on">Turn ON</option>
-                <option value="turn_off">Turn OFF</option>
-              </select>
-            </div>
-
-            <div className="sheet-actions">
-              <button className="btn-secondary" onClick={() => setShowAddRule(false)}>Cancel</button>
-              <button className="btn-primary" onClick={handleCreateRule}>Save Rule</button>
             </div>
           </div>
         </div>

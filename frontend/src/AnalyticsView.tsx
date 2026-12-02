@@ -4,19 +4,15 @@ import {
 } from 'recharts'
 import { Calculator, IndianRupee, DollarSign, Euro, Thermometer, Zap } from 'lucide-react'
 import { LiveEnergyMeter } from './LiveEnergyMeter'
-import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
-import type { Device, Room, Telemetry } from './types'
+import type { Device, Room } from './types'
 
 interface AnalyticsViewProps {
   liveWatts: number
   todayKwh: number
   devices: Device[]
   rooms: Room[]
-  telemetry: Telemetry[]
   displayTemp: number
   displayHum: number
-  tempOffset: number
-  humOffset: number
   wattageMap: Record<string, number>
 }
 
@@ -25,11 +21,8 @@ export function AnalyticsView({
   todayKwh,
   devices,
   rooms,
-  telemetry,
   displayTemp,
   displayHum,
-  tempOffset,
-  humOffset,
   wattageMap,
 }: AnalyticsViewProps) {
   // Interactive Electricity Cost Calculator State
@@ -160,18 +153,7 @@ export function AnalyticsView({
         </div>
       </div>
 
-      {/* 3. Temperature & Humidity Graphs */}
-      <div style={{ marginTop: 14 }}>
-        <LiveEnvironmentGraphs
-          telemetry={telemetry}
-          currentTemp={displayTemp}
-          currentHum={displayHum}
-          tempOffset={tempOffset}
-          humOffset={humOffset}
-        />
-      </div>
-
-      {/* 4. Interactive Electricity Cost Calculator */}
+      {/* 3. Interactive Electricity Cost Calculator */}
       <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 14, marginTop: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
