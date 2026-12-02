@@ -65,13 +65,3 @@ class Scene(Base):
     icon: Mapped[str] = mapped_column(String(40), default="Moon")
     description: Mapped[str] = mapped_column(String(200), default="")
     actions: Mapped[list] = mapped_column(JSON, default=list)
-
-class FamilyMember(Base):
-    __tablename__ = "family_members"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(80))
-    role: Mapped[str] = mapped_column(String(20), default="guest")  # admin, guest
-    pin: Mapped[str] = mapped_column(String(12), default="0000")
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

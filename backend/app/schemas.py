@@ -117,27 +117,3 @@ class NodeStatus(BaseModel):
     temperature: float | None = None
     humidity: float | None = None
     motion: bool | None = None
-
-# Multi-User & Temporary Guest Access
-class FamilyMemberCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    role: str = "guest"  # admin or guest
-    pin: str | None = None
-    duration_hours: float | None = None  # None = permanent; e.g. 1, 6, 24, 168
-
-class FamilyMemberUpdate(BaseModel):
-    name: str | None = None
-    role: str | None = None
-    is_active: bool | None = None
-    duration_hours: float | None = None
-
-class FamilyMemberOut(BaseModel):
-    id: int
-    name: str
-    role: str
-    pin: str
-    is_active: bool
-    expires_at: datetime | None = None
-    created_at: datetime
-    class Config:
-        from_attributes = True

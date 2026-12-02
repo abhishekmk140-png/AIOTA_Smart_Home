@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 from .config import settings
 from .database import engine, Base, SessionLocal
 from .models import Room, Device, AutomationRule, Scene, Activity
-from .routers import rooms, devices, telemetry, automations, nodes, users
+from .routers import rooms, devices, telemetry, automations, nodes
 from .services.events import hub
 from .services.telemetry_simulator import run_telemetry_simulator
 from .services.http_transport import discover_esp32_on_lan
@@ -106,7 +106,6 @@ app.include_router(devices.router)
 app.include_router(telemetry.router)
 app.include_router(automations.router)
 app.include_router(nodes.router)
-app.include_router(users.router)
 
 @app.get("/")
 async def root():

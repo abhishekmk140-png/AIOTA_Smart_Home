@@ -68,29 +68,3 @@ export type NodeStatus = {
   humidity: number | null
   motion: boolean | null
 }
-
-export type FamilyMember = {
-  id: number
-  name: string
-  role: 'admin' | 'guest'
-  pin: string
-  is_active: boolean
-  expires_at: string | null
-  created_at: string
-}
-
-export type HomeWidgetId = 'temperature' | 'weather' | 'security' | 'energy' | 'air_quality'
-
-export type HomeWidgetConfig = {
-  id: HomeWidgetId
-  label: string
-  enabled: boolean
-}
-
-export type DeviceQuickControl = {
-  brightness?: number
-  color?: string
-  speed?: number
-  targetTemp?: number
-  mode?: string
-}
