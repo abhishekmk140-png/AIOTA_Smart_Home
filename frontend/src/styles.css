@@ -2001,3 +2001,279 @@ button {
   }
 }
 
+/* ========================================================
+   Google Assistant-Style AI Voice Command UI
+   ======================================================== */
+.gassist-fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 95;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.gassist-fab:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.gassist-fab:active {
+  transform: scale(0.94);
+}
+
+.gassist-fab-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: conic-gradient(#4285f4 0deg 90deg, #ea4335 90deg 180deg, #fbbc05 180deg 270deg, #34a853 270deg 360deg);
+  transition: transform 0.4s ease;
+}
+
+.gassist-fab.is-listening .gassist-fab-ring,
+.gassist-fab.wake-active .gassist-fab-ring {
+  animation: gassistSpin 2.4s linear infinite;
+}
+
+.gassist-fab-core {
+  position: relative;
+  z-index: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+@keyframes gassistSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.gassist-sheet {
+  max-width: 520px !important;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.gassist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.gassist-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gassist-four-dots {
+  display: grid;
+  grid-template-columns: repeat(2, 9px);
+  gap: 3px;
+}
+
+.gdot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+.gdot.blue { background: #4285f4; }
+.gdot.red { background: #ea4335; }
+.gdot.yellow { background: #fbbc05; }
+.gdot.green { background: #34a853; }
+
+.gassist-wake-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-light);
+  background: var(--panel-subtle);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.gassist-wake-pill.active {
+  background: rgba(66, 133, 244, 0.18);
+  border-color: rgba(66, 133, 244, 0.55);
+  color: #60a5fa;
+}
+
+.gassist-wave-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 10px;
+}
+
+.gwave {
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  opacity: 0.45;
+  transition: height 0.2s ease, opacity 0.2s ease;
+}
+
+.gwave.w1 { background: #4285f4; }
+.gwave.w2 { background: #ea4335; }
+.gwave.w3 { background: #fbbc05; }
+.gwave.w4 { background: #34a853; }
+.gwave.w5 { background: #4285f4; }
+
+.gassist-wave-bar.active .gwave {
+  opacity: 1;
+  animation: gassistWavePulse 0.85s ease-in-out infinite;
+}
+.gassist-wave-bar.active .gwave.w2 { animation-delay: 0.14s; }
+.gassist-wave-bar.active .gwave.w3 { animation-delay: 0.28s; }
+.gassist-wave-bar.active .gwave.w4 { animation-delay: 0.42s; }
+.gassist-wave-bar.active .gwave.w5 { animation-delay: 0.56s; }
+
+@keyframes gassistWavePulse {
+  0%, 100% { height: 5px; }
+  50% { height: 22px; }
+}
+
+.gassist-chat-list {
+  flex: 1;
+  min-height: 170px;
+  max-height: 330px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 2px 10px;
+}
+
+.gassist-msg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gassist-msg-row.user {
+  align-items: flex-end;
+}
+
+.gassist-msg-row.assistant {
+  align-items: flex-start;
+}
+
+.gassist-bubble {
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.gassist-bubble.user {
+  background: linear-gradient(135deg, #4f46e5, #4285f4);
+  color: #ffffff;
+  border-bottom-right-radius: 5px;
+}
+
+.gassist-bubble.user.interim {
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.gassist-bubble.assistant {
+  background: var(--panel-subtle);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  border-bottom-left-radius: 5px;
+}
+
+.gassist-executed-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.gassist-executed-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(52, 168, 83, 0.16);
+  color: #34d399;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gassist-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.gassist-suggestion-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-light);
+  background: var(--panel);
+  color: var(--accent-light);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease;
+}
+
+.gassist-suggestion-chip:hover {
+  border-color: #4285f4;
+  transform: translateY(-1px);
+}
+
+.gassist-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.gassist-mic-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: none;
+  flex-shrink: 0;
+  cursor: pointer;
+  background: linear-gradient(135deg, #4285f4, #6366f1);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(66, 133, 244, 0.35);
+}
+
+.gassist-mic-btn.listening {
+  background: linear-gradient(135deg, #ea4335, #fbbc05);
+  box-shadow: 0 4px 14px rgba(234, 67, 53, 0.45);
+}
+
+

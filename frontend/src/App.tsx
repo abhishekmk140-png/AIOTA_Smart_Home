@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   AirVent, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Layers, Lightbulb, Moon, MoreVertical, Play, Plus, Power, Radio,
+  Layers, Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power, Radio,
   Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw,
   UserCheck, Users
@@ -11,6 +11,7 @@ import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStat
 import { LiveEnvironmentGraphs } from './LiveEnvironmentGraphs'
 import { Live3DHomeBackground } from './Live3DHomeBackground'
 import { LiveEnergyMeter } from './LiveEnergyMeter'
+import { GoogleAssistant } from './GoogleAssistant'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'energy' | 'settings'
@@ -44,6 +45,7 @@ export default function App() {
   const [showAddRule, setShowAddRule] = useState(false)
   const [showDeviceModal, setShowDeviceModal] = useState(false)
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
+  const [assistantOpen, setAssistantOpen] = useState(false)
 
   // Forms state
   const [roomName, setRoomName] = useState('')
@@ -619,6 +621,13 @@ export default function App() {
               </div>
             </div>
             <div className="top-icons">
+              <button
+                className={`icon-pill-btn ${assistantOpen ? 'active' : ''}`}
+                title="AI Voice Assistant (Google Assistant style)"
+                onClick={() => setAssistantOpen(true)}
+              >
+                <Mic size={17} color="#60a5fa" />
+              </button>
               <button
                 className={`icon-pill-btn ${liveBg ? 'active' : ''}`}
                 title={liveBg ? '3D Live Wallpaper Active (Click to toggle)' : 'Enable 3D Live Wallpaper'}
@@ -1804,6 +1813,26 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Google Assistant-Style AI Voice Command */}
+      <GoogleAssistant
+        open={assistantOpen}
+        onOpenChange={setAssistantOpen}
+        currentRoomId={selectedRoomId}
+        onCommandApplied={async (res) => {
+          if (res.navigate_tab) {
+            setTab(res.navigate_tab)
+          }
+          if (res.select_room_id) {
+            setSelectedRoomId(res.select_room_id)
+          }
+          if (res.executed && res.executed.length > 0) {
+            setToastMsg(res.reply)
+            setTimeout(() => setToastMsg(''), 3000)
+            await refresh()
+          }
+        }}
+      />
     </div>
   )
 }

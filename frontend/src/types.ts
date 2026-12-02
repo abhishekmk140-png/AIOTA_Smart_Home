@@ -68,3 +68,12 @@ export type NodeStatus = {
   humidity: number | null
   motion: boolean | null
 }
+
+export type AssistantResponse = {
+  reply: string
+  intent: string
+  executed: string[]
+  navigate_tab?: 'home' | 'automation' | 'energy' | 'settings' | null
+  select_room_id?: number | null
+  suggestions: string[]
+}

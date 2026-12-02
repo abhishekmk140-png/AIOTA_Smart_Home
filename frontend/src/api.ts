@@ -1,4 +1,4 @@
-import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus } from './types'
+import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse } from './types'
 
 export const DEFAULT_REMOTE_BACKEND = 'https://aquatic-broadcast-optimize-parliamentary.trycloudflare.com'
 
@@ -83,6 +83,13 @@ export const api = {
 
   // Hardware Nodes
   nodes: () => request<NodeStatus[]>('/api/nodes'),
+
+  // AI Voice Assistant
+  assistantCommand: (text: string, current_room_id?: number | null) =>
+    request<AssistantResponse>('/api/assistant/command', {
+      method: 'POST',
+      body: JSON.stringify({ text, current_room_id: current_room_id ?? null }),
+    }),
 }
 
 export const wsUrl = getWsUrl()
