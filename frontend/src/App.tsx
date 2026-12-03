@@ -37,10 +37,10 @@ const LiveHeaderGreeting = memo(function LiveHeaderGreeting({
   const hr = currentTime.getHours()
   const greeting =
     hr >= 5 && hr < 12
-      ? { title: 'Good morning', isNight: false, sub: 'Control and monitor your smart home' }
+      ? { title: 'Good morning', isNight: false, sub: 'Control and monitor your smart office' }
       : hr >= 12 && hr < 17
-        ? { title: 'Good afternoon', isNight: false, sub: 'Control and monitor your smart home' }
-        : { title: 'Good evening', isNight: true, sub: 'Control and monitor your smart home' }
+        ? { title: 'Good afternoon', isNight: false, sub: 'Control and monitor your smart office' }
+        : { title: 'Good evening', isNight: true, sub: 'Control and monitor your smart office' }
 
   const dayName = currentTime.toLocaleDateString('en-US', { weekday: 'long' })
   const dateStr = currentTime.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -743,7 +743,7 @@ export default function App() {
                 className="brand-logo-img"
               />
               <div className="brand-text">
-                <span className="brand-smart-home">SMART HOME</span>
+                <span className="brand-smart-home">SMART OFFICE</span>
               </div>
             </div>
             <div className="top-icons">
