@@ -807,30 +807,9 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       </div>
 
       <div className="house3d-body">
-          {/* Interactive 3D Floorplan Canvas + Clickable Room Labels */}
+          {/* Interactive 3D Floorplan Canvas */}
           <div className="house3d-stage">
             <div ref={mountRef} className="house3d-canvas" />
-            <div className="house3d-room-overlay">
-              {threeRooms.map((r, i) => {
-                const count = devices.filter((d) => d.room_id === r.id && d.is_on).length
-                const isSel = r.id === activeRoom.id
-                return (
-                  <button
-                    key={r.id}
-                    className={`house3d-room-chip ${isSel ? 'active' : ''}`}
-                    onClick={() => {
-                      if (r.id <= 0) return
-                      if (onRoomLightFocus) onRoomLightFocus(r.id)
-                      else onSelectRoom(r.id)
-                    }}
-                  >
-                    <span className="house3d-chip-num">{i + 1}</span>
-                    <span>{r.name}</span>
-                    {count > 0 && <span className="house3d-chip-on">{count} ON</span>}
-                  </button>
-                )
-              })}
-            </div>
           </div>
 
           {/* Selected Room Sensor & Appliance Panel */}
