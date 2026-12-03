@@ -255,14 +255,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     const potMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
     const acBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 })
     const fanMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 })
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x93c5fd,
-      transparent: true,
-      opacity: 0.32,
-      roughness: 0.1,
-      metalness: 0.25,
-      depthWrite: false,
-    })
 
     // Helper: Cutaway wall segment (light plaster sides + crisp charcoal top cap)
     const addCutWall = (x: number, z: number, w: number, d: number, h = 2.05) => {
@@ -273,31 +265,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.07, d + 0.01), wallCapMat)
       cap.position.set(x, h + 0.035, z)
       houseGroup.add(body, cap)
-    }
-
-    // Helper: Modern glass partition / curtain wall with slim aluminum rails & mullions
-    const addGlassWall = (x: number, z: number, w: number, d: number, h = 2.05) => {
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.12, d), glassMat)
-      glass.position.set(x, h / 2, z)
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.06, d + 0.02), wallCapMat)
-      topRail.position.set(x, h + 0.02, z)
-      const botRail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.08, d + 0.02), wallCapMat)
-      botRail.position.set(x, 0.04, z)
-      houseGroup.add(glass, topRail, botRail)
-
-      // Add vertical aluminum mullions along the longer axis
-      const alongX = w >= d
-      const span = alongX ? w : d
-      const count = Math.max(2, Math.round(span / 2.2) + 1)
-      for (let i = 0; i < count; i++) {
-        const offset = -span / 2 + (span * i) / (count - 1)
-        const mullion = new THREE.Mesh(
-          new THREE.BoxGeometry(alongX ? 0.06 : d + 0.03, h, alongX ? w > d ? d + 0.03 : 0.06 : 0.06),
-          wallCapMat
-        )
-        mullion.position.set(alongX ? x + offset : x, h / 2, alongX ? z : z + offset)
-        houseGroup.add(mullion)
-      }
     }
 
     // Helper: Black ergonomic rolling office chair
@@ -381,13 +348,11 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     // =========================================================================
     // EXTERIOR & INTERIOR CUTAWAY WALLS (Charcoal Cap + Crisp White Side)
     // =========================================================================
-    // Perimeter: Top, Bottom (Entrance solid + Visitor Lounge glass), Right (Employee Cabin solid + Visitor Lounge glass), Left
+    // Perimeter: Top, Bottom, Right, and Left (with bottom-left Entrance doorway)
     addCutWall(0, -8.2, 12.28, 0.28)
-    addCutWall(-2.7, 8.2, 6.8, 0.28)        // Bottom-left Entrance solid wall
-    addGlassWall(3.35, 8.2, 5.4, 0.14)      // Bottom-right Visitor Lounge glass facade
-    addCutWall(6.0, -5.7, 0.28, 5.0)        // Top-right Employee Cabin solid wall
-    addGlassWall(6.0, 2.5, 0.14, 11.4)      // Right Visitor Lounge glass facade
-    addCutWall(-6.0, -0.8, 0.28, 14.8)      // Leaves Entrance door gap at Z = +6.6 .. +8.1
+    addCutWall(0, 8.2, 12.28, 0.28)
+    addCutWall(6.0, 0, 0.28, 16.4)
+    addCutWall(-6.0, -0.8, 0.28, 14.8) // Leaves Entrance door gap at Z = +6.6 .. +8.1
 
     // Top row divider wall (Z = -3.2): Restroom/Kitchen <-> Corridor <-> Employee Cabin
     addCutWall(-3.9, -3.2, 4.2, 0.22)
@@ -405,10 +370,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     // Employee Cabin left wall (X = +0.2, Z = -8.2..-3.2)
     addCutWall(0.2, -5.7, 0.22, 5.0)
 
-    // Conference Room glass partition walls (X = -6.0 .. +0.6, Z = -1.5 .. +6.2)
-    addGlassWall(-2.7, -1.5, 6.6, 0.12)   // Top glass wall
-    addGlassWall(-2.7, 6.2, 6.6, 0.12)    // Bottom glass wall
-    addGlassWall(0.6, 2.95, 0.12, 6.5)    // Right glass wall facing Visitor Lounge (doorway Z = -1.5..-0.3)
+    // Conference Room walls (X = -6.0 .. +0.6, Z = -1.5 .. +6.2)
+    addCutWall(-2.7, -1.5, 6.6, 0.22)   // Top wall
+    addCutWall(-2.7, 6.2, 6.6, 0.22)    // Bottom wall
+    addCutWall(0.6, 2.95, 0.22, 6.5)    // Right wall (leaves top-right doorway Z = -1.5..-0.3)
 
     // Swinging Wood Doors matching sketch arcs
     ;[
@@ -417,6 +382,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       [-0.85, -3.2, 1.2],   // Corridor left partition door
       [-0.15, -3.2, -1.2],  // Corridor right partition door
       [0.8, -3.2, 0.85],    // Employee Cabin door
+      [0.6, -0.9, -0.75],   // Conference Room top-right door
       [-5.65, 7.25, 0.85],  // Bottom-left Main Entrance door
     ].forEach(([dx, dz, rot]) => {
       const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.95), woodDoorMat)
@@ -424,12 +390,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       door.rotation.y = rot
       houseGroup.add(door)
     })
-
-    // Conference Room glass door with aluminum frame
-    const confDoor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.95), glassMat)
-    confDoor.position.set(0.6, 0.92, -0.9)
-    confDoor.rotation.y = -0.75
-    houseGroup.add(confDoor)
 
     // =========================================================================
     // FURNITURE & FIXTURES MATCHING HAND-DRAWN SKETCH
