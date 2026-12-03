@@ -32,9 +32,9 @@ interface Room48hProfile {
 }
 
 const ROOM_48H_PROFILES: Record<string, Room48hProfile> = {
-  'THE GALLERY': { avgFactor: 0.28, kwh48h: 21.4, accent: '#6366f1' },
-  'ENGINEERING HUB': { avgFactor: 0.41, kwh48h: 31.2, accent: '#f59e0b' },
-  CONFERENCE: { avgFactor: 0.62, kwh48h: 4.8, accent: '#10b981' },
+  'THE GALLERY': { avgFactor: 0.28, kwh48h: 21.4, accent: '#0d5bd9' },
+  'ENGINEERING HUB': { avgFactor: 0.41, kwh48h: 31.2, accent: '#0a2463' },
+  CONFERENCE: { avgFactor: 0.62, kwh48h: 4.8, accent: '#2da44e' },
 }
 
 function build48HourHistory(liveWatts: number): MeterPoint[] {
@@ -542,8 +542,8 @@ export const LiveEnergyMeter: React.FC<LiveEnergyMeterProps> = ({
             <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
               <defs>
                 <linearGradient id="liveWattsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={waveformRange === '48h' ? '#6366f1' : meterColor} stopOpacity={0.36} />
-                  <stop offset="95%" stopColor={waveformRange === '48h' ? '#6366f1' : meterColor} stopOpacity={0.02} />
+                  <stop offset="5%" stopColor={waveformRange === '48h' ? '#0d5bd9' : meterColor} stopOpacity={0.36} />
+                  <stop offset="95%" stopColor={waveformRange === '48h' ? '#0d5bd9' : meterColor} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
@@ -564,7 +564,7 @@ export const LiveEnergyMeter: React.FC<LiveEnergyMeterProps> = ({
               <Area
                 type="monotone"
                 dataKey="watts"
-                stroke={waveformRange === '48h' ? '#6366f1' : meterColor}
+                stroke={waveformRange === '48h' ? '#0d5bd9' : meterColor}
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#liveWattsGrad)"

@@ -180,7 +180,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       window.innerWidth <= 820 ||
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(isDark ? 0x0b1220 : 0xf1f5f9)
+    scene.background = new THREE.Color(isDark ? 0x061126 : 0xeaf2ff)
 
     const width = Math.max(240, container.clientWidth)
     const height = Math.max(180, container.clientHeight)
@@ -464,7 +464,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         cz: 2.5,
         w: 5.2,
         d: 11.0,
-        accent: 0x6366f1,
+        accent: 0x0d5bd9,
         bulbs: [
           [2.1, 2.75, -1.2],
           [4.5, 2.75, 1.8],
@@ -479,7 +479,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         cz: -5.7,
         w: 5.6,
         d: 4.8,
-        accent: 0x06b6d4,
+        accent: 0x0ea5e9,
         bulbs: [
           [1.6, 2.75, -6.9],
           [4.6, 2.75, -6.9],
@@ -494,7 +494,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         cz: 2.35,
         w: 6.4,
         d: 7.4,
-        accent: 0x10b981,
+        accent: 0x2da44e,
         bulbs: [
           [-4.2, 2.75, 0.2],
           [-1.2, 2.75, 0.8],

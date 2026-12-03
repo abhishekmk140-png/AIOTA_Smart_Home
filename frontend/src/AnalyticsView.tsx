@@ -190,13 +190,13 @@ export function AnalyticsView({
                 />
                 {loadRange === '48h' ? (
                   <>
-                    <Bar dataKey="avgWatts" name="48h Avg (W)" fill="#6366f1" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="peakWatts" name="48h Peak (W)" fill="#10b981" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="avgWatts" name="48h Avg (W)" fill="#0d5bd9" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="peakWatts" name="48h Peak (W)" fill="#2da44e" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                     <Bar dataKey="capacityWatts" name="Max Capacity (W)" fill="rgba(148,163,184,0.32)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                   </>
                 ) : (
                   <>
-                    <Bar dataKey="activeWatts" name="Active (W)" fill="#6366f1" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="activeWatts" name="Active (W)" fill="#0d5bd9" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                     <Bar dataKey="capacityWatts" name="Max Capacity (W)" fill="rgba(148,163,184,0.32)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                   </>
                 )}
