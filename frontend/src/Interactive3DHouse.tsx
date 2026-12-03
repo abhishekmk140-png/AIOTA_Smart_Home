@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Maximize2, Minimize2, Thermometer, Users, UserCheck
+  Activity, Box, ChevronDown, ChevronUp, Maximize2, Minimize2, Thermometer, Users, UserCheck
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -111,6 +111,17 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const dragMovedRef = useRef(false)
   const dragStartXRef = useRef(0)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isMinimized, setIsMinimized] = useState(false)
+
+  useEffect(() => {
+    if (isMinimized) return
+    const raf = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+    const t = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.clearTimeout(t)
+    }
+  }, [isMinimized])
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
@@ -976,16 +987,31 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
 
   return (
     <div className={`house3d-wrapper ${isFullscreen ? 'has-fullscreen' : ''}`}>
-      <div className="house3d-header">
+      <div className="house3d-header" style={isMinimized ? { marginBottom: 0 } : undefined}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Box size={16} color="var(--accent-light)" />
           <div>
             <h3 style={{ margin: 0, fontSize: 14 }}>Interactive 3D Smart Office</h3>
           </div>
         </div>
+        <button
+          type="button"
+          className="master-chip"
+          style={{ height: 'auto', padding: '5px 10px', fontSize: 11, gap: 4 }}
+          onClick={() => {
+            setIsMinimized((v) => {
+              if (!v) setIsFullscreen(false)
+              return !v
+            })
+          }}
+          title={isMinimized ? 'Expand 3D Smart Office' : 'Minimize 3D Smart Office'}
+        >
+          {isMinimized ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          <span>{isMinimized ? 'Expand' : 'Minimize'}</span>
+        </button>
       </div>
 
-      <div className="house3d-body">
+      <div className="house3d-body" style={isMinimized ? { display: 'none' } : undefined}>
           {/* Interactive 3D Floorplan Canvas */}
           <div className={`house3d-stage ${isFullscreen ? 'is-fullscreen' : ''}`}>
             <div ref={mountRef} className="house3d-canvas" />
