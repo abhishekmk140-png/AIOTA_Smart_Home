@@ -22,17 +22,26 @@ interface Interactive3DHouseProps {
   wattageMap: Record<string, number>
 }
 
+interface LightGroupHandles {
+  bulbMats: THREE.MeshStandardMaterial[]
+  bulbHalos: THREE.Mesh[]
+  wireMats: THREE.MeshBasicMaterial[]
+}
+
+interface FanHandle {
+  rotor: THREE.Group
+  speed: number
+}
+
 interface RoomMeshHandles {
   roomIndex: number
   roomId: number
   padMat: THREE.MeshBasicMaterial
-  bulbMats: THREE.MeshStandardMaterial[]
-  bulbHalos: THREE.Mesh[]
-  fanRotors: THREE.Group[]
+  lightGroups: LightGroupHandles[]
+  fans: FanHandle[]
   acStreams: THREE.Mesh[]
   acLedMat: THREE.MeshBasicMaterial
   pointLight: THREE.PointLight
-  fanSpeed: number
   hasAcOn: boolean
 }
 
@@ -457,50 +466,119 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     const devicePickTargets: THREE.Mesh[] = []
     const invisiblePickMat = new THREE.MeshBasicMaterial({ visible: false })
     const roomHandles: RoomMeshHandles[] = []
-    const roomConfigs = [
+    const roomConfigs: Array<{
+      cx: number
+      cz: number
+      w: number
+      d: number
+      accent: number
+      lightGroups: Array<{
+        bulbs: Array<[number, number, number]>
+        wires: Array<[[number, number, number], [number, number, number]]>
+      }>
+      fans: Array<[number, number, number]>
+      ac: [number, number, number]
+    }> = [
       {
-        // Room 1: Visitor Lounge / The Gallery (Right Side)
+        // Room 1: Visitor Lounge & Entrance (THE GALLERY)
         cx: 3.3,
         cz: 2.5,
         w: 5.2,
         d: 11.0,
         accent: 0x0d5bd9,
-        bulbs: [
-          [2.1, 2.75, -1.2],
-          [4.5, 2.75, 1.8],
-          [2.5, 2.75, 5.2],
+        lightGroups: [
+          {
+            // Upper Visitor Lounge T-connected group (1 relay)
+            bulbs: [
+              [1.8, 2.75, -1.0],
+              [4.7, 2.75, -2.0],
+              [4.7, 2.75, 0.0],
+            ],
+            wires: [
+              [[4.7, 2.9, -2.0], [4.7, 2.9, 0.0]],
+              [[1.8, 2.9, -1.0], [4.7, 2.9, -1.0]],
+            ],
+          },
+          {
+            // Lower Visitor Lounge T-connected group (1 relay)
+            bulbs: [
+              [1.7, 2.75, 3.8],
+              [4.8, 2.75, 3.8],
+              [3.25, 2.75, 5.2],
+            ],
+            wires: [
+              [[1.7, 2.9, 3.8], [4.8, 2.9, 3.8]],
+              [[3.25, 2.9, 3.8], [3.25, 2.9, 5.2]],
+            ],
+          },
+          {
+            // Entrance connected light pair (1 relay)
+            bulbs: [
+              [-2.2, 2.75, 7.2],
+              [3.2, 2.75, 7.2],
+            ],
+            wires: [[[ -2.2, 2.9, 7.2], [3.2, 2.9, 7.2]]],
+          },
         ],
-        fan: [3.3, 2.65, 1.85],
+        fans: [
+          [3.25, 2.65, -2.2],
+          [3.25, 2.65, 2.55],
+        ],
         ac: [3.3, 1.75, -2.92],
       },
       {
-        // Room 2: Employee Cabin / Engineering Hub (Top-Right)
+        // Room 2: Employee Cabin (ENGINEERING HUB)
         cx: 3.1,
         cz: -5.7,
         w: 5.6,
         d: 4.8,
         accent: 0x0ea5e9,
-        bulbs: [
-          [1.6, 2.75, -6.9],
-          [4.6, 2.75, -6.9],
-          [3.1, 2.75, -4.3],
+        lightGroups: [
+          {
+            // Left vertical connected pair (1 relay)
+            bulbs: [
+              [1.4, 2.75, -7.2],
+              [1.4, 2.75, -4.2],
+            ],
+            wires: [[[1.4, 2.9, -7.2], [1.4, 2.9, -4.2]]],
+          },
+          {
+            // Middle vertical connected pair (1 relay)
+            bulbs: [
+              [3.1, 2.75, -7.2],
+              [3.1, 2.75, -4.2],
+            ],
+            wires: [[[3.1, 2.9, -7.2], [3.1, 2.9, -4.2]]],
+          },
+          {
+            // Right vertical connected pair (1 relay)
+            bulbs: [
+              [4.8, 2.75, -7.2],
+              [4.8, 2.75, -4.2],
+            ],
+            wires: [[[4.8, 2.9, -7.2], [4.8, 2.9, -4.2]]],
+          },
         ],
-        fan: [3.1, 2.65, -5.7],
+        fans: [
+          [2.25, 2.65, -5.7],
+          [3.95, 2.65, -5.7],
+        ],
         ac: [3.1, 1.75, -7.95],
       },
       {
-        // Room 3: Conference Room (Lower-Left)
+        // Room 3: Conference Room (CONFERENCE) — 4 individual lights + 1 center fan
         cx: -2.7,
         cz: 2.35,
         w: 6.4,
         d: 7.4,
         accent: 0x2da44e,
-        bulbs: [
-          [-4.2, 2.75, 0.2],
-          [-1.2, 2.75, 0.8],
-          [-2.7, 2.75, 4.6],
+        lightGroups: [
+          { bulbs: [[-4.4, 2.75, 0.3]], wires: [] },
+          { bulbs: [[-1.0, 2.75, 0.3]], wires: [] },
+          { bulbs: [[-4.4, 2.75, 4.4]], wires: [] },
+          { bulbs: [[-1.0, 2.75, 4.4]], wires: [] },
         ],
-        fan: [-2.7, 2.65, 2.35],
+        fans: [[-2.7, 2.65, 2.35]],
         ac: [-2.7, 1.75, -1.25],
       },
     ]
@@ -532,67 +610,91 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       houseGroup.add(hitBox)
       pickTargets.push(hitBox)
 
-      // 3 Hanging 3D LED Bulbs per Room
-      const bulbMats: THREE.MeshStandardMaterial[] = []
-      const bulbHalos: THREE.Mesh[] = []
-      cfg.bulbs.forEach(([bx, by, bz], bIdx) => {
-        const bGroup = new THREE.Group()
-        bGroup.position.set(bx, by, bz)
+      // Relay-Grouped 3D LED Bulbs + Ceiling Conduit Lines
+      const lightGroups: LightGroupHandles[] = cfg.lightGroups.map((lg, gIdx) => {
+        const bulbMats: THREE.MeshStandardMaterial[] = []
+        const bulbHalos: THREE.Mesh[] = []
+        const wireMats: THREE.MeshBasicMaterial[] = []
 
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 8), fanMetalMat)
-        stem.position.y = 0.18
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 12), fanMetalMat)
-        cap.position.y = 0.02
+        lg.bulbs.forEach(([bx, by, bz]) => {
+          const bGroup = new THREE.Group()
+          bGroup.position.set(bx, by, bz)
 
-        const bMat = new THREE.MeshStandardMaterial({
-          color: 0x64748b,
-          emissive: 0x000000,
-          emissiveIntensity: 0,
-          roughness: 0.25,
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.32, 8), fanMetalMat)
+          stem.position.y = 0.16
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 12), fanMetalMat)
+          cap.position.y = 0.02
+
+          const bMat = new THREE.MeshStandardMaterial({
+            color: 0x64748b,
+            emissive: 0x000000,
+            emissiveIntensity: 0,
+            roughness: 0.25,
+          })
+          const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), bMat)
+          sphere.position.y = -0.14
+
+          const halo = new THREE.Mesh(
+            new THREE.SphereGeometry(0.35, 14, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.36 })
+          )
+          halo.position.y = -0.14
+          halo.visible = false
+
+          const bulbHit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), invisiblePickMat)
+          bulbHit.position.y = -0.14
+          bulbHit.userData = { targetKind: 'light', roomIndex: idx, groupIndex: gIdx }
+          devicePickTargets.push(bulbHit)
+
+          bGroup.add(stem, cap, sphere, halo, bulbHit)
+          houseGroup.add(bGroup)
+          bulbMats.push(bMat)
+          bulbHalos.push(halo)
         })
-        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), bMat)
-        sphere.position.y = -0.14
 
-        const halo = new THREE.Mesh(
-          new THREE.SphereGeometry(0.36, 14, 12),
-          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.36 })
-        )
-        halo.position.y = -0.14
-        halo.visible = false
+        // Connect shared-relay bulbs with ceiling conduit lines
+        lg.wires.forEach(([p1, p2]) => {
+          const v1 = new THREE.Vector3(p1[0], p1[1], p1[2])
+          const v2 = new THREE.Vector3(p2[0], p2[1], p2[2])
+          const dist = v1.distanceTo(v2)
+          const wMat = new THREE.MeshBasicMaterial({ color: 0x64748b })
+          const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, dist, 6), wMat)
+          conduit.position.copy(v1).add(v2).multiplyScalar(0.5)
+          conduit.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            v2.clone().sub(v1).normalize()
+          )
+          houseGroup.add(conduit)
+          wireMats.push(wMat)
+        })
 
-        // Touch-friendly invisible tap target for toggling this LED bulb
-        const bulbHit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), invisiblePickMat)
-        bulbHit.position.y = -0.14
-        bulbHit.userData = { targetKind: 'light', roomIndex: idx, bulbIndex: bIdx }
-        devicePickTargets.push(bulbHit)
-
-        bGroup.add(stem, cap, sphere, halo, bulbHit)
-        houseGroup.add(bGroup)
-        bulbMats.push(bMat)
-        bulbHalos.push(halo)
+        return { bulbMats, bulbHalos, wireMats }
       })
 
-      // Spinning Ceiling Fan per Room
-      const rotor = new THREE.Group()
-      rotor.position.set(cfg.fan[0], cfg.fan[1], cfg.fan[2])
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.1, 14), fanMetalMat)
-      rotor.add(hub)
-      for (let b = 0; b < 4; b++) {
-        const bw = new THREE.Group()
-        bw.rotation.y = (b * Math.PI) / 2
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.025, 0.15), fanMetalMat)
-        blade.position.x = 0.44
-        bw.add(blade)
-        rotor.add(bw)
-      }
-      houseGroup.add(rotor)
+      // Independent Ceiling Fans (1 relay each)
+      const fans: FanHandle[] = cfg.fans.map(([fx, fy, fz], fIdx) => {
+        const rotor = new THREE.Group()
+        rotor.position.set(fx, fy, fz)
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.1, 14), fanMetalMat)
+        rotor.add(hub)
+        for (let b = 0; b < 3; b++) {
+          const bw = new THREE.Group()
+          bw.rotation.y = (b * Math.PI * 2) / 3
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.025, 0.14), fanMetalMat)
+          blade.position.x = 0.41
+          bw.add(blade)
+          rotor.add(bw)
+        }
+        houseGroup.add(rotor)
 
-      // Touch-friendly invisible tap target for toggling this room's ceiling fan
-      const fanHit = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.5, 12), invisiblePickMat)
-      fanHit.position.copy(rotor.position)
-      fanHit.userData = { targetKind: 'fan', roomIndex: idx }
-      houseGroup.add(fanHit)
-      devicePickTargets.push(fanHit)
+        const fanHit = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.5, 12), invisiblePickMat)
+        fanHit.position.copy(rotor.position)
+        fanHit.userData = { targetKind: 'fan', roomIndex: idx, fanIndex: fIdx }
+        houseGroup.add(fanHit)
+        devicePickTargets.push(fanHit)
+
+        return { rotor, speed: 0 }
+      })
 
       // Split Wall AC Unit per Room
       const acBody = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.32, 0.24), acBodyMat)
@@ -622,13 +724,11 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         roomIndex: idx,
         roomId: rId,
         padMat,
-        bulbMats,
-        bulbHalos,
-        fanRotors: [rotor],
+        lightGroups,
+        fans,
         acStreams,
         acLedMat,
         pointLight: pLight,
-        fanSpeed: 2.2,
         hasAcOn: false,
       })
     })
@@ -667,10 +767,11 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       // 1. Prioritize direct taps on 3D LED bulbs & ceiling fans
       const devHits = raycaster.intersectObjects(devicePickTargets, false)
       if (devHits.length > 0) {
-        const { targetKind, roomIndex, bulbIndex } = devHits[0].object.userData as {
+        const { targetKind, roomIndex, groupIndex, fanIndex } = devHits[0].object.userData as {
           targetKind?: 'light' | 'fan'
           roomIndex?: number
-          bulbIndex?: number
+          groupIndex?: number
+          fanIndex?: number
         }
         if (typeof roomIndex === 'number' && roomsRef.current[roomIndex]) {
           const clickedRoom = roomsRef.current[roomIndex]
@@ -678,18 +779,20 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
             onSelectRoomRef.current(clickedRoom.id)
             const roomDevs = devicesRef.current.filter((d) => d.room_id === clickedRoom.id)
             if (targetKind === 'light') {
-              const lightDevs = roomDevs.filter(
-                (d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
-              )
+              const lightDevs = roomDevs
+                .filter((d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC')
+                .sort((a, b) => a.channel - b.channel)
               if (lightDevs.length > 0) {
-                const targetLight = lightDevs[(bulbIndex ?? 0) % lightDevs.length]
+                const targetLight = lightDevs[(groupIndex ?? 0) % lightDevs.length]
                 onToggleDeviceRef.current?.(targetLight)
               }
             } else if (targetKind === 'fan') {
-              const fanDevs = roomDevs.filter((d) => d.kind === 'fan')
+              const fanDevs = roomDevs
+                .filter((d) => d.kind === 'fan')
+                .sort((a, b) => a.channel - b.channel)
               if (fanDevs.length > 0) {
-                const nextState = !fanDevs.some((d) => d.is_on)
-                fanDevs.forEach((f) => onToggleDeviceRef.current?.(f, nextState))
+                const targetFan = fanDevs[(fanIndex ?? 0) % fanDevs.length]
+                onToggleDeviceRef.current?.(targetFan)
               }
             }
           }
@@ -729,7 +832,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null
     ro?.observe(container)
 
-    // Sync lights, highlights & fan speeds ONLY when React device/room state updates (0 overhead in rAF loop)
+    // Sync lights, conduits, highlights & fan speeds ONLY when React device/room state updates (0 overhead in rAF loop)
     const syncRoomVisuals = () => {
       for (let idx = 0; idx < roomHandles.length; idx++) {
         const rh = roomHandles[idx]
@@ -738,31 +841,42 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         const isSelected = roomId === selectedIdRef.current
         const roomDevs = devicesRef.current.filter((d) => d.room_id === roomId)
 
-        const lightDevs = roomDevs.filter(
-          (d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
-        )
+        const lightDevs = roomDevs
+          .filter((d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC')
+          .sort((a, b) => a.channel - b.channel)
+        const fanDevs = roomDevs
+          .filter((d) => d.kind === 'fan')
+          .sort((a, b) => a.channel - b.channel)
         const hasAnyLightOn = lightDevs.some((d) => d.is_on)
-        const hasFansOn = roomDevs.some((d) => d.kind === 'fan' && d.is_on)
         const hasAcOn = roomDevs.some((d) => d.kind === 'ac' && d.is_on)
 
         rh.padMat.opacity = isSelected ? 0.22 : 0.03
-        for (let bIdx = 0; bIdx < rh.bulbMats.length; bIdx++) {
-          const bMat = rh.bulbMats[bIdx]
-          const bulbOn = lightDevs[bIdx] ? lightDevs[bIdx].is_on : hasAnyLightOn
-          if (bulbOn) {
-            bMat.color.setHex(0xfef9c3)
-            bMat.emissive.setHex(0xfacc15)
-            bMat.emissiveIntensity = 1.65
-            if (rh.bulbHalos[bIdx]) rh.bulbHalos[bIdx].visible = true
-          } else {
-            bMat.color.setHex(0x64748b)
-            bMat.emissive.setHex(0x000000)
-            bMat.emissiveIntensity = 0
-            if (rh.bulbHalos[bIdx]) rh.bulbHalos[bIdx].visible = false
+        for (let gIdx = 0; gIdx < rh.lightGroups.length; gIdx++) {
+          const lg = rh.lightGroups[gIdx]
+          const groupOn = lightDevs[gIdx] ? lightDevs[gIdx].is_on : hasAnyLightOn
+          for (let bIdx = 0; bIdx < lg.bulbMats.length; bIdx++) {
+            const bMat = lg.bulbMats[bIdx]
+            if (groupOn) {
+              bMat.color.setHex(0xfef9c3)
+              bMat.emissive.setHex(0xfacc15)
+              bMat.emissiveIntensity = 1.65
+              if (lg.bulbHalos[bIdx]) lg.bulbHalos[bIdx].visible = true
+            } else {
+              bMat.color.setHex(0x64748b)
+              bMat.emissive.setHex(0x000000)
+              bMat.emissiveIntensity = 0
+              if (lg.bulbHalos[bIdx]) lg.bulbHalos[bIdx].visible = false
+            }
+          }
+          for (let wIdx = 0; wIdx < lg.wireMats.length; wIdx++) {
+            lg.wireMats[wIdx].color.setHex(groupOn ? 0xfacc15 : 0x64748b)
           }
         }
         rh.pointLight.intensity = hasAnyLightOn ? 2.5 : isSelected ? 0.45 : 0.15
-        rh.fanSpeed = hasFansOn ? 10.5 : 0
+        for (let fIdx = 0; fIdx < rh.fans.length; fIdx++) {
+          const fanOn = fanDevs[fIdx] ? fanDevs[fIdx].is_on : fanDevs.some((d) => d.is_on)
+          rh.fans[fIdx].speed = fanOn ? 10.5 : 0
+        }
         rh.hasAcOn = hasAcOn
         rh.acLedMat.color.setHex(hasAcOn ? 0x22d3ee : 0x475569)
         for (let sIdx = 0; sIdx < rh.acStreams.length; sIdx++) {
@@ -791,9 +905,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
 
       for (let idx = 0; idx < roomHandles.length; idx++) {
         const rh = roomHandles[idx]
-        const rotors = rh.fanRotors
-        for (let rIdx = 0; rIdx < rotors.length; rIdx++) {
-          rotors[rIdx].rotation.y += dt * rh.fanSpeed
+        for (let fIdx = 0; fIdx < rh.fans.length; fIdx++) {
+          if (rh.fans[fIdx].speed > 0) {
+            rh.fans[fIdx].rotor.rotation.y += dt * rh.fans[fIdx].speed
+          }
         }
         if (rh.hasAcOn) {
           const streams = rh.acStreams
