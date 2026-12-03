@@ -182,12 +182,24 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(isDark ? 0x0b1220 : 0xf1f5f9)
 
-    const width = Math.max(280, container.clientWidth)
-    const height = Math.max(215, container.clientHeight)
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 90)
-    // High-angle architectural floorplan perspective matching reference render
-    camera.position.set(0, 12.6, 13.8)
-    camera.lookAt(0, 0.4, 0.2)
+    const width = Math.max(240, container.clientWidth)
+    const height = Math.max(180, container.clientHeight)
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 140)
+    const camTarget = new THREE.Vector3(0, 0.4, 0.2)
+    const camDir = new THREE.Vector3(0, 12.6, 13.8).normalize()
+    const fitCamera = (w: number, h: number) => {
+      const aspect = Math.max(0.35, w / Math.max(1, h))
+      const tanHalfV = Math.tan(THREE.MathUtils.degToRad(20))
+      const tanHalfH = tanHalfV * aspect
+      const distH = 9.0 / tanHalfH
+      const distV = 6.2 / tanHalfV
+      const dist = Math.min(62, Math.max(19.2, distH, distV))
+      camera.aspect = w / h
+      camera.position.copy(camTarget).addScaledVector(camDir, dist)
+      camera.lookAt(camTarget)
+      camera.updateProjectionMatrix()
+    }
+    fitCamera(width, height)
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -704,13 +716,14 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
 
     const onResize = () => {
       if (!container) return
-      const w = Math.max(280, container.clientWidth)
-      const h = Math.max(240, container.clientHeight)
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
+      const w = Math.max(240, container.clientWidth)
+      const h = Math.max(180, container.clientHeight)
+      fitCamera(w, h)
       renderer.setSize(w, h)
     }
     window.addEventListener('resize', onResize)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null
+    ro?.observe(container)
 
     // Sync lights, highlights & fan speeds ONLY when React device/room state updates (0 overhead in rAF loop)
     const syncRoomVisuals = () => {
@@ -796,6 +809,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       domEl.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
+      ro?.disconnect()
       window.removeEventListener('resize', onResize)
       woodTex.dispose()
       tileTex.dispose()

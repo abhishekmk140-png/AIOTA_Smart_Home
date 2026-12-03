@@ -2321,6 +2321,14 @@ button {
   width: 100%;
   height: 265px;
   cursor: grab;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.house3d-canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .house3d-canvas:active {
@@ -2847,17 +2855,20 @@ button {
 .house3d-stage.is-fullscreen {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 99999;
   width: 100vw;
   height: 100dvh;
   min-height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
   border-radius: 0;
   border: none;
 }
 
 .house3d-stage.is-fullscreen .house3d-canvas {
-  width: 100vw;
-  height: 100dvh !important;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
 }
 
 .house3d-stage.is-fullscreen .house3d-fullscreen-btn {
