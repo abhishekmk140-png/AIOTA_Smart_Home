@@ -15,6 +15,7 @@ interface Interactive3DHouseProps {
   onSelectRoom: (roomId: number) => void
   onRoomLightFocus?: (roomId: number) => void
   onToggleRoom: (roomId: number, isOn: boolean) => void
+  onToggleDevice?: (device: Device, explicitState?: boolean) => void
   displayTemp: number
   displayHum: number
   isOccupied: boolean
@@ -88,6 +89,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   onSelectRoom,
   onRoomLightFocus,
   onToggleRoom,
+  onToggleDevice,
   displayTemp,
   displayHum,
   isOccupied,
@@ -121,6 +123,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const selectedIdRef = useRef(selectedRoomId)
   const onSelectRoomRef = useRef(onSelectRoom)
   const onRoomLightFocusRef = useRef(onRoomLightFocus)
+  const onToggleDeviceRef = useRef(onToggleDevice)
   const syncVisualsRef = useRef<() => void>(() => {})
 
   useEffect(() => {
@@ -141,7 +144,8 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   useEffect(() => {
     onSelectRoomRef.current = onSelectRoom
     onRoomLightFocusRef.current = onRoomLightFocus
-  }, [onSelectRoom, onRoomLightFocus])
+    onToggleDeviceRef.current = onToggleDevice
+  }, [onSelectRoom, onRoomLightFocus, onToggleDevice])
 
   useEffect(() => {
     const container = mountRef.current
@@ -447,6 +451,8 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     // INTERACTIVE ROOM CLICK HITBOXES, 3D LED BULBS, SPINNING FANS & WALL ACS
     // =========================================================================
     const pickTargets: THREE.Mesh[] = []
+    const devicePickTargets: THREE.Mesh[] = []
+    const invisiblePickMat = new THREE.MeshBasicMaterial({ visible: false })
     const roomHandles: RoomMeshHandles[] = []
     const roomConfigs = [
       { cx: -5.1, cz: 0.1, w: 4.8, d: 8.6, accent: 0x6366f1 }, // Room 1: Left Wing
@@ -489,7 +495,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         [cfg.cx + 1.25, 2.75, -1.2],
         [cfg.cx - 0.8, 2.75, 2.1],
       ]
-      bulbCoords.forEach(([bx, by, bz]) => {
+      bulbCoords.forEach(([bx, by, bz], bIdx) => {
         const bGroup = new THREE.Group()
         bGroup.position.set(bx, by, bz)
 
@@ -514,7 +520,13 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         halo.position.y = -0.14
         halo.visible = false
 
-        bGroup.add(stem, cap, sphere, halo)
+        // Touch-friendly invisible tap target for toggling this LED bulb
+        const bulbHit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), invisiblePickMat)
+        bulbHit.position.y = -0.14
+        bulbHit.userData = { targetKind: 'light', roomIndex: idx, bulbIndex: bIdx }
+        devicePickTargets.push(bulbHit)
+
+        bGroup.add(stem, cap, sphere, halo, bulbHit)
         houseGroup.add(bGroup)
         bulbMats.push(bMat)
         bulbHalos.push(halo)
@@ -534,6 +546,13 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         rotor.add(bw)
       }
       houseGroup.add(rotor)
+
+      // Touch-friendly invisible tap target for toggling this room's ceiling fan
+      const fanHit = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.5, 12), invisiblePickMat)
+      fanHit.position.copy(rotor.position)
+      fanHit.userData = { targetKind: 'fan', roomIndex: idx }
+      houseGroup.add(fanHit)
+      devicePickTargets.push(fanHit)
 
       // Split Wall AC Unit per Room
       const acBody = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.32, 0.24), acBodyMat)
@@ -604,6 +623,41 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
+
+      // 1. Prioritize direct taps on 3D LED bulbs & ceiling fans
+      const devHits = raycaster.intersectObjects(devicePickTargets, false)
+      if (devHits.length > 0) {
+        const { targetKind, roomIndex, bulbIndex } = devHits[0].object.userData as {
+          targetKind?: 'light' | 'fan'
+          roomIndex?: number
+          bulbIndex?: number
+        }
+        if (typeof roomIndex === 'number' && roomsRef.current[roomIndex]) {
+          const clickedRoom = roomsRef.current[roomIndex]
+          if (clickedRoom.id > 0) {
+            onSelectRoomRef.current(clickedRoom.id)
+            const roomDevs = devicesRef.current.filter((d) => d.room_id === clickedRoom.id)
+            if (targetKind === 'light') {
+              const lightDevs = roomDevs.filter(
+                (d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC'
+              )
+              if (lightDevs.length > 0) {
+                const targetLight = lightDevs[(bulbIndex ?? 0) % lightDevs.length]
+                onToggleDeviceRef.current?.(targetLight)
+              }
+            } else if (targetKind === 'fan') {
+              const fanDevs = roomDevs.filter((d) => d.kind === 'fan')
+              if (fanDevs.length > 0) {
+                const nextState = !fanDevs.some((d) => d.is_on)
+                fanDevs.forEach((f) => onToggleDeviceRef.current?.(f, nextState))
+              }
+            }
+          }
+        }
+        return
+      }
+
+      // 2. Otherwise handle room floor/wall selection
       const hits = raycaster.intersectObjects(pickTargets, false)
       if (hits.length > 0) {
         const roomIdx = hits[0].object.userData?.roomIndex
@@ -667,7 +721,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
           }
         }
         rh.pointLight.intensity = hasAnyLightOn ? 2.5 : isSelected ? 0.45 : 0.15
-        rh.fanSpeed = hasFansOn ? 10.5 : 2.2
+        rh.fanSpeed = hasFansOn ? 10.5 : 0
         rh.hasAcOn = hasAcOn
         rh.acLedMat.color.setHex(hasAcOn ? 0x22d3ee : 0x475569)
         for (let sIdx = 0; sIdx < rh.acStreams.length; sIdx++) {

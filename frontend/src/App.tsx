@@ -840,6 +840,7 @@ export default function App() {
               onSelectRoom={setSelectedRoomId}
               onRoomLightFocus={handleRoomLightFocus}
               onToggleRoom={handleToggleRoom}
+              onToggleDevice={toggle}
               displayTemp={displayTemp}
               displayHum={displayHum}
               isOccupied={isOccupied}
