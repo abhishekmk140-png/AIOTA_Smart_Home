@@ -1,7 +1,7 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Maximize2, Minimize2, Thermometer, Users, UserCheck
+  Activity, Box, Thermometer, Users, UserCheck
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -101,23 +101,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const isDraggingRef = useRef(false)
   const dragMovedRef = useRef(false)
   const dragStartXRef = useRef(0)
-  const [isFullView, setIsFullView] = useState(false)
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
-    if (!isFullView) return () => cancelAnimationFrame(raf)
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullView(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      cancelAnimationFrame(raf)
-      document.body.style.overflow = prevOverflow
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [isFullView])
 
   const threeRooms = useMemo(() => {
     if (rooms.length >= 3) return rooms.slice(0, 3)
@@ -813,7 +796,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const roomWatts = roomDevices.reduce((s, d) => (d.is_on ? s + (wattageMap[d.kind] || 30) : s), 0)
 
   return (
-    <div className={`house3d-wrapper ${isFullView ? 'is-full-view' : ''}`}>
+    <div className="house3d-wrapper">
       <div className="house3d-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Box size={16} color="var(--accent-light)" />
@@ -821,15 +804,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
             <h3 style={{ margin: 0, fontSize: 14 }}>Interactive 3D Smart House</h3>
           </div>
         </div>
-        <button
-          type="button"
-          className="house3d-fullview-btn"
-          onClick={() => setIsFullView((v) => !v)}
-          title={isFullView ? 'Exit Full View (Esc)' : 'Open Full View'}
-        >
-          {isFullView ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          <span>{isFullView ? 'Exit Full View' : 'Full View'}</span>
-        </button>
       </div>
 
       <div className="house3d-body">
