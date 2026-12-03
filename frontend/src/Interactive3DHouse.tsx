@@ -691,10 +691,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       const dt = Math.min(0.05, clock.getDelta())
       elapsed += dt
 
-      if (!isDraggingRef.current) {
-        targetYawRef.current += dt * 0.38
-      }
-
       yawRef.current += (targetYawRef.current - yawRef.current) * 0.1
       houseGroup.rotation.y = yawRef.current
 
