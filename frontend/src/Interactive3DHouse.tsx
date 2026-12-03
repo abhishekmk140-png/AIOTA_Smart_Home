@@ -983,11 +983,12 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const roomMotion = roomNode?.motion ?? (selectedIndex === 0 ? isOccupied : false)
   const roomDevices = devices.filter((d) => d.room_id === activeRoom.id)
   const roomActiveCount = roomDevices.filter((d) => d.is_on).length
-  const roomOffCount = Math.max(0, roomDevices.length - roomActiveCount)
-  const roomLights = roomDevices.filter((d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC')
-  const roomLightsOn = roomLights.filter((d) => d.is_on).length
-  const roomFans = roomDevices.filter((d) => d.kind === 'fan')
-  const roomFansOn = roomFans.filter((d) => d.is_on).length
+  const totalActiveCount = devices.filter((d) => d.is_on).length
+  const totalOffCount = Math.max(0, devices.length - totalActiveCount)
+  const totalLights = devices.filter((d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC')
+  const totalLightsOn = totalLights.filter((d) => d.is_on).length
+  const totalFans = devices.filter((d) => d.kind === 'fan')
+  const totalFansOn = totalFans.filter((d) => d.is_on).length
   const roomWatts = roomDevices.reduce((s, d) => (d.is_on ? s + (wattageMap[d.kind] || 30) : s), 0)
 
   return (
@@ -1085,7 +1086,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
               </div>
             </div>
 
-            {/* Room Devices ON / OFF Summary */}
+            {/* All-Rooms Total Devices ON / OFF Summary */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div
                 style={{
@@ -1099,11 +1100,11 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
                 }}
               >
                 <div>
-                  <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block' }}>Devices ON</small>
-                  <b style={{ fontSize: 20, color: 'var(--green)' }}>{roomActiveCount}</b>
+                  <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block' }}>Total Devices ON</small>
+                  <b style={{ fontSize: 20, color: 'var(--green)' }}>{totalActiveCount}</b>
                 </div>
                 <span style={{ fontSize: 10.5, color: 'var(--muted)', textAlign: 'right' }}>
-                  {roomLightsOn} Lights<br />{roomFansOn} Fans
+                  {totalLightsOn} Lights<br />{totalFansOn} Fans
                 </span>
               </div>
 
@@ -1119,11 +1120,11 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
                 }}
               >
                 <div>
-                  <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block' }}>Devices OFF</small>
-                  <b style={{ fontSize: 20, color: 'var(--text)' }}>{roomOffCount}</b>
+                  <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block' }}>Total Devices OFF</small>
+                  <b style={{ fontSize: 20, color: 'var(--text)' }}>{totalOffCount}</b>
                 </div>
                 <span style={{ fontSize: 10.5, color: 'var(--muted)', textAlign: 'right' }}>
-                  {Math.max(0, roomLights.length - roomLightsOn)} Lights<br />{Math.max(0, roomFans.length - roomFansOn)} Fans
+                  {Math.max(0, totalLights.length - totalLightsOn)} Lights<br />{Math.max(0, totalFans.length - totalFansOn)} Fans
                 </span>
               </div>
             </div>
