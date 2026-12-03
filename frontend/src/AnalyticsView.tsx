@@ -50,8 +50,8 @@ export function AnalyticsView({
   // Room-wise Energy Distribution Data
   const roomBreakdown = useMemo(() => {
     const simulated48h: Record<string, { avg: number; peak: number }> = {
-      'THE GALLERY': { avg: 445, peak: 1290 },
-      'ENGINEERING HUB': { avg: 650, peak: 1480 },
+      'VISITOR LOUNGE': { avg: 445, peak: 1290 },
+      'EMPLOYEE CABIN': { avg: 650, peak: 1480 },
       CONFERENCE: { avg: 105, peak: 155 },
     }
     return rooms.map((r) => {

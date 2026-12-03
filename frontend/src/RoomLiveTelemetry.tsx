@@ -29,7 +29,7 @@ interface RoomSample {
 }
 
 interface RoomConfig {
-  key: 'THE GALLERY' | 'ENGINEERING HUB' | 'CONFERENCE'
+  key: 'VISITOR LOUNGE' | 'EMPLOYEE CABIN' | 'CONFERENCE'
   label: string
   nodeId: string
   tempColor: string
@@ -40,8 +40,8 @@ interface RoomConfig {
 
 const TARGET_ROOMS: RoomConfig[] = [
   {
-    key: 'THE GALLERY',
-    label: 'The Gallery',
+    key: 'VISITOR LOUNGE',
+    label: 'Visitor Lounge',
     nodeId: 'dev_a0a94ebae634',
     tempColor: '#0d5bd9',
     humColor: '#0ea5e9',
@@ -49,8 +49,8 @@ const TARGET_ROOMS: RoomConfig[] = [
     defaultHumDelta: 1.0,
   },
   {
-    key: 'ENGINEERING HUB',
-    label: 'Engineering Hub',
+    key: 'EMPLOYEE CABIN',
+    label: 'Employee Cabin',
     nodeId: 'dev_f1babe801e17',
     tempColor: '#0a2463',
     humColor: '#1d6ef5',
@@ -137,8 +137,8 @@ function buildInitialHistory(
 }
 
 function RoomIcon({ roomKey, color }: { roomKey: RoomConfig['key']; color: string }) {
-  if (roomKey === 'THE GALLERY') return <GalleryVerticalEnd size={16} color={color} />
-  if (roomKey === 'ENGINEERING HUB') return <Cpu size={16} color={color} />
+  if (roomKey === 'VISITOR LOUNGE') return <GalleryVerticalEnd size={16} color={color} />
+  if (roomKey === 'EMPLOYEE CABIN') return <Cpu size={16} color={color} />
   return <Building2 size={16} color={color} />
 }
 
@@ -256,7 +256,7 @@ export function RoomLiveTelemetry({
             </span>
           </div>
           <small style={{ color: 'var(--muted)', fontSize: 11 }}>
-            Real-time temperature &amp; humidity stream for The Gallery, Engineering Hub, and Conference
+            Real-time temperature &amp; humidity stream for Visitor Lounge, Employee Cabin, and Conference
           </small>
         </div>
 

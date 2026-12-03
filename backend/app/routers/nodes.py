@@ -19,8 +19,8 @@ from ..services.node_tracker import node_tracker
 router = APIRouter(prefix="/api/nodes", tags=["nodes"])
 
 ROOM_CONFIGS = {
-    "THE GALLERY": {"node_id": "dev_a0a94ebae634", "delta": -0.3, "hum_delta": 1.0},
-    "ENGINEERING HUB": {"node_id": "dev_f1babe801e17", "delta": 0.5, "hum_delta": -2.0},
+    "VISITOR LOUNGE": {"node_id": "dev_a0a94ebae634", "delta": -0.3, "hum_delta": 1.0},
+    "EMPLOYEE CABIN": {"node_id": "dev_f1babe801e17", "delta": 0.5, "hum_delta": -2.0},
     "CONFERENCE": {"node_id": "dev_baa26b76b453", "delta": 0.0, "hum_delta": 0.0},
 }
 

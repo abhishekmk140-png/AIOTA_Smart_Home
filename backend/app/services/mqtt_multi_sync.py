@@ -8,7 +8,7 @@ from ..services.node_tracker import node_tracker
 
 MQTT_DEVICES = [
     {
-        "name": "THE GALLERY",
+        "name": "VISITOR LOUNGE",
         "node_id": "dev_a0a94ebae634",
         "pw": "UsJpRoSIrMPbHPguEH2V8kPpdK8yxGYA",
         "telemetry_topic": "devices/dev_a0a94ebae634/telemetry",
@@ -18,7 +18,7 @@ MQTT_DEVICES = [
         "hum_delta": 1.0,
     },
     {
-        "name": "ENGINEERING HUB",
+        "name": "EMPLOYEE CABIN",
         "node_id": "dev_f1babe801e17",
         "pw": "gP09kk71DNBBfDofiOP7LJly9ZTHRN6N",
         "telemetry_topic": "devices/dev_f1babe801e17/telemetry",

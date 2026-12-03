@@ -972,10 +972,17 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
               className="house3d-fullscreen-btn"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setIsFullscreen((v) => !v)}
-              title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen 3D View'}
-              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen 3D View'}
+              title={isFullscreen ? 'Minimize 3D View (Esc)' : 'Maximize 3D View'}
+              aria-label={isFullscreen ? 'Minimize 3D View' : 'Maximize 3D View'}
             >
-              {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={16} />}
+              {isFullscreen ? (
+                <>
+                  <Minimize2 size={16} />
+                  <span>Minimize</span>
+                </>
+              ) : (
+                <Maximize2 size={16} />
+              )}
             </button>
           </div>
 

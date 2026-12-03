@@ -32,8 +32,8 @@ interface Room48hProfile {
 }
 
 const ROOM_48H_PROFILES: Record<string, Room48hProfile> = {
-  'THE GALLERY': { avgFactor: 0.28, kwh48h: 21.4, accent: '#0d5bd9' },
-  'ENGINEERING HUB': { avgFactor: 0.41, kwh48h: 31.2, accent: '#0a2463' },
+  'VISITOR LOUNGE': { avgFactor: 0.28, kwh48h: 21.4, accent: '#0d5bd9' },
+  'EMPLOYEE CABIN': { avgFactor: 0.41, kwh48h: 31.2, accent: '#0a2463' },
   CONFERENCE: { avgFactor: 0.62, kwh48h: 4.8, accent: '#2da44e' },
 }
 
