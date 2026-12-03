@@ -1,7 +1,7 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Thermometer, Users, UserCheck
+  Activity, Box, Maximize2, Minimize2, Thermometer, Users, UserCheck
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -101,6 +101,30 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const isDraggingRef = useRef(false)
   const dragMovedRef = useRef(false)
   const dragStartXRef = useRef(0)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+    const t = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
+    if (!isFullscreen) {
+      return () => {
+        cancelAnimationFrame(raf)
+        window.clearTimeout(t)
+      }
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.clearTimeout(t)
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [isFullscreen])
 
   const threeRooms = useMemo(() => {
     if (rooms.length >= 3) return rooms.slice(0, 3)
@@ -796,7 +820,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const roomWatts = roomDevices.reduce((s, d) => (d.is_on ? s + (wattageMap[d.kind] || 30) : s), 0)
 
   return (
-    <div className="house3d-wrapper">
+    <div className={`house3d-wrapper ${isFullscreen ? 'has-fullscreen' : ''}`}>
       <div className="house3d-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Box size={16} color="var(--accent-light)" />
@@ -808,8 +832,18 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
 
       <div className="house3d-body">
           {/* Interactive 3D Floorplan Canvas */}
-          <div className="house3d-stage">
+          <div className={`house3d-stage ${isFullscreen ? 'is-fullscreen' : ''}`}>
             <div ref={mountRef} className="house3d-canvas" />
+            <button
+              type="button"
+              className="house3d-fullscreen-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setIsFullscreen((v) => !v)}
+              title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen 3D View'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen 3D View'}
+            >
+              {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={16} />}
+            </button>
           </div>
 
           {/* Selected Room Sensor & Appliance Panel */}
