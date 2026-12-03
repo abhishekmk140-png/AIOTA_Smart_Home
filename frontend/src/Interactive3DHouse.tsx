@@ -958,7 +958,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Box size={16} color="var(--accent-light)" />
           <div>
-            <h3 style={{ margin: 0, fontSize: 14 }}>Interactive 3D Smart House</h3>
+            <h3 style={{ margin: 0, fontSize: 14 }}>Interactive 3D Smart Office</h3>
           </div>
         </div>
       </div>
