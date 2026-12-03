@@ -247,7 +247,14 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     const wallCapMat = new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.45 })
     const oakDeskMat = new THREE.MeshStandardMaterial({ color: 0xe6d3b5, roughness: 0.42 })
     const chairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
-    const woodDoorMat = new THREE.MeshStandardMaterial({ color: 0x6b2f24, roughness: 0.5 })
+    const glassDoorMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.08,
+      metalness: 0.25,
+      depthWrite: false,
+    })
     const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
     const laptopMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.3 })
     const screenGlowMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd })
@@ -375,7 +382,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     addCutWall(-2.7, 6.2, 6.6, 0.22)    // Bottom wall
     addCutWall(0.6, 2.95, 0.22, 6.5)    // Right wall (leaves top-right doorway Z = -1.5..-0.3)
 
-    // Swinging Wood Doors matching sketch arcs
+    // Swinging Framed Glass Doors matching sketch arcs
     ;[
       [-1.8, -6.0, -0.7],   // Restroom door
       [-1.8, -3.5, -0.7],   // Kitchen door
@@ -385,10 +392,25 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       [0.6, -0.9, -0.75],   // Conference Room top-right door
       [-5.65, 7.25, 0.85],  // Bottom-left Main Entrance door
     ].forEach(([dx, dz, rot]) => {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.95), woodDoorMat)
-      door.position.set(dx, 0.92, dz)
-      door.rotation.y = rot
-      houseGroup.add(door)
+      const doorGroup = new THREE.Group()
+      doorGroup.position.set(dx, 0, dz)
+      doorGroup.rotation.y = rot
+
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.78, 0.88), glassDoorMat)
+      pane.position.y = 0.92
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.95), wallCapMat)
+      topBar.position.y = 1.83
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.95), wallCapMat)
+      botBar.position.y = 0.03
+      const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.05), wallCapMat)
+      sideLeft.position.set(0, 0.925, -0.45)
+      const sideRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.05), wallCapMat)
+      sideRight.position.set(0, 0.925, 0.45)
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.03), whiteTrimMat)
+      handle.position.set(0, 0.92, 0.34)
+
+      doorGroup.add(pane, topBar, botBar, sideLeft, sideRight, handle)
+      houseGroup.add(doorGroup)
     })
 
     // =========================================================================
