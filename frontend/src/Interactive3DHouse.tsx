@@ -134,6 +134,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     }
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    document.body.classList.add('house3d-fullscreen-open')
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsFullscreen(false)
     }
@@ -142,6 +143,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       cancelAnimationFrame(raf)
       window.clearTimeout(t)
       document.body.style.overflow = prevOverflow
+      document.body.classList.remove('house3d-fullscreen-open')
       window.removeEventListener('keydown', onKey)
     }
   }, [isFullscreen])

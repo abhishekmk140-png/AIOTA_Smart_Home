@@ -2852,6 +2852,16 @@ button {
   transform: none !important;
 }
 
+body.house3d-fullscreen-open .mobile-header,
+body.house3d-fullscreen-open .mobile-bottom-nav,
+body.house3d-fullscreen-open .gassist-fab {
+  display: none !important;
+}
+
+body.house3d-fullscreen-open .app-content-wrapper {
+  z-index: 99999 !important;
+}
+
 .house3d-stage.is-fullscreen {
   position: fixed;
   inset: 0;
