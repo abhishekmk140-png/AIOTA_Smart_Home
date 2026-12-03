@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
-  Lightbulb, Mic, Moon, MoreVertical, Play, Plus, Power,
+  Lightbulb, Moon, MoreVertical, Play, Plus, Power,
   Search, Settings, Sun, Thermometer,
   Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
@@ -753,17 +753,10 @@ export default function App() {
                 title="Smart Notifications & Alerts"
                 onClick={() => setShowNotifications(true)}
               >
-                <Bell size={17} color={unreadAlertCount > 0 ? '#f59e0b' : 'inherit'} />
+                <Bell size={17} color={unreadAlertCount > 0 ? '#f59e0b' : 'currentColor'} />
                 {unreadAlertCount > 0 && (
                   <span className="bell-badge-dot">{unreadAlertCount > 9 ? '9+' : unreadAlertCount}</span>
                 )}
-              </button>
-              <button
-                className={`icon-pill-btn ${assistantOpen ? 'active' : ''}`}
-                title="AI Voice Assistant (Google Assistant style)"
-                onClick={() => assistantRef.current?.openAndListen()}
-              >
-                <Mic size={17} color="#60a5fa" />
               </button>
               <button className="icon-pill-btn" title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
                 {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
