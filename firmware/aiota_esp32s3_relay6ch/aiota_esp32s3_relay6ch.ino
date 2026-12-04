@@ -12,15 +12,15 @@
     - MQTT Subscriber & Publisher (PubSubClient)
 */
 
-#include <WiFi.h>
+#include "driver/gpio.h"
+#include <ArduinoJson.h>
 #include <WiFiMulti.h>
 #include <Preferences.h>
 #include <HTTPClient.h>
-#include <WebServer.h>
 #include <PubSubClient.h>
-#include <ArduinoJson.h>
+#include <WebServer.h>
+#include <WiFi.h>
 #include <Wire.h>
-#include "driver/gpio.h"
 
 // Wi-Fi Multi-Network Configuration (add all available Wi-Fi networks here)
 struct WifiCredential {
@@ -40,25 +40,26 @@ const char* AP_FALLBACK_SSID = "AIOTA-ESP32-Setup";
 WiFiMulti wifiMulti;
 Preferences wifiPrefs;
 
-// Node Identity (set uniquely for each board: aiota-living, aiota-bedroom, aiota-kitchen)
-const char* NODE_ID = "aiota-living";
+// Node Identity (set uniquely for each board: aiota-living, aiota-bedroom,
+// aiota-kitchen)
+const char *NODE_ID = "aiota-living";
 
 // AIOTA Backend API & MQTT Configuration
 // Set to this laptop's Wi-Fi IP address on port 8000
-const char* API_BASE = "http://192.168.1.11:8000";
+const char *API_BASE = "http://192.168.1.11:8000";
 
 // AIOTA MQTT Cloud Broker Configuration
 const bool MQTT_ENABLED = true;
-const char* MQTT_HOST = "mqtt.aiota.tech";
+const char *MQTT_HOST = "mqtt.aiota.tech";
 const uint16_t MQTT_PORT = 1883;
-const char* MQTT_CLIENT_ID = "dev_baa26b76b453";
-const char* MQTT_USERNAME = "dev_baa26b76b453";
-const char* MQTT_PASSWORD = "GMfOR6mtO_yR3tE57G7kspk0bpyqlAuk";
+const char *MQTT_CLIENT_ID = "dev_baa26b76b453";
+const char *MQTT_USERNAME = "dev_baa26b76b453";
+const char *MQTT_PASSWORD = "GMfOR6mtO_yR3tE57G7kspk0bpyqlAuk";
 
 // MQTT Topics
-const char* MQTT_TOPIC_TELEMETRY = "devices/dev_baa26b76b453/telemetry";
-const char* MQTT_TOPIC_STATUS = "devices/dev_baa26b76b453/status";
-const char* MQTT_TOPIC_COMMAND = "devices/dev_baa26b76b453/cmd";
+const char *MQTT_TOPIC_TELEMETRY = "devices/dev_baa26b76b453/telemetry";
+const char *MQTT_TOPIC_STATUS = "devices/dev_baa26b76b453/status";
+const char *MQTT_TOPIC_COMMAND = "devices/dev_baa26b76b453/cmd";
 
 // Hardware Pin Configuration
 const uint8_t RELAY_PINS[6] = {1, 2, 41, 42, 45, 46};
@@ -69,7 +70,8 @@ const uint8_t I2C_SCL_PIN = 9;
 
 // Relay & Sensor Active Levels
 const bool RELAY_ACTIVE_HIGH = true;
-// Set to true for standard PIR (HIGH = motion). Set to false for Active-LOW / NC sensors.
+// Set to true for standard PIR (HIGH = motion). Set to false for Active-LOW /
+// NC sensors.
 const bool PIR_ACTIVE_HIGH = true;
 
 bool relayState[6] = {false, false, false, false, false, false};
@@ -84,7 +86,8 @@ int relayLevel(bool on) {
 }
 
 void setRelay(uint8_t channel, bool on) {
-  if (channel < 1 || channel > 6) return;
+  if (channel < 1 || channel > 6)
+    return;
   uint8_t index = channel - 1;
   relayState[index] = on;
   digitalWrite(RELAY_PINS[index], relayLevel(on));
@@ -97,12 +100,14 @@ bool initAM2315C() {
   delay(100);
   Wire.beginTransmission(AM2315C_ADDR);
   Wire.write(0x71); // Query status word
-  if (Wire.endTransmission() != 0) return false;
-  
+  if (Wire.endTransmission() != 0)
+    return false;
+
   Wire.requestFrom(AM2315C_ADDR, (uint8_t)1);
-  if (Wire.available() < 1) return false;
+  if (Wire.available() < 1)
+    return false;
   uint8_t status = Wire.read();
-  
+
   // If not calibrated (bit 3 == 0), send calibration initialization command
   if ((status & 0x08) == 0) {
     Wire.beginTransmission(AM2315C_ADDR);
@@ -117,13 +122,14 @@ bool initAM2315C() {
 
 bool readAM2315C(float &temp, float &hum) {
   const uint8_t AM2315C_ADDR = 0x38;
-  
+
   // Trigger measurement command
   Wire.beginTransmission(AM2315C_ADDR);
   Wire.write(0xAC);
   Wire.write(0x33);
   Wire.write(0x00);
-  if (Wire.endTransmission() != 0) return false;
+  if (Wire.endTransmission() != 0)
+    return false;
 
   // Wait for measurement & poll busy bit (bit 7 == 0 when ready)
   delay(80);
@@ -139,11 +145,13 @@ bool readAM2315C(float &temp, float &hum) {
     }
     delay(10);
   }
-  if (!ready) return false;
+  if (!ready)
+    return false;
 
   // Read full 6 data bytes
   Wire.requestFrom(AM2315C_ADDR, (uint8_t)6);
-  if (Wire.available() < 6) return false;
+  if (Wire.available() < 6)
+    return false;
 
   uint8_t state = Wire.read();
   (void)state;
@@ -164,7 +172,8 @@ bool readAM2315C(float &temp, float &hum) {
   float calculatedTemp = (((float)rawTemp * 200.0) / 1048576.0) - 50.0;
 
   // Sanity check: discard obviously corrupted data packets
-  if (calculatedHum <= 0.0 || calculatedHum > 100.0 || calculatedTemp < -40.0 || calculatedTemp > 85.0) {
+  if (calculatedHum <= 0.0 || calculatedHum > 100.0 || calculatedTemp < -40.0 ||
+      calculatedTemp > 85.0) {
     return false;
   }
 
@@ -174,75 +183,88 @@ bool readAM2315C(float &temp, float &hum) {
 }
 
 void publishState() {
-  if (!MQTT_ENABLED || !mqtt.connected()) return;
+  if (!MQTT_ENABLED || !mqtt.connected())
+    return;
   StaticJsonDocument<256> doc;
   doc["device_id"] = MQTT_CLIENT_ID;
   doc["node_id"] = NODE_ID;
   doc["ip_address"] = WiFi.localIP().toString();
   doc["rssi"] = WiFi.RSSI();
   JsonArray states = doc.createNestedArray("relays");
-  for (int i = 0; i < 6; i++) states.add(relayState[i]);
+  for (int i = 0; i < 6; i++)
+    states.add(relayState[i]);
   char payload[256];
   serializeJson(doc, payload);
   mqtt.publish(MQTT_TOPIC_STATUS, payload, true);
-  Serial.printf("[MQTT] Status published to %s: %s\n", MQTT_TOPIC_STATUS, payload);
+  Serial.printf("[MQTT] Status published to %s: %s\n", MQTT_TOPIC_STATUS,
+                payload);
 }
 
-void mqttCallback(char* topic, byte* payload, unsigned int length) {
+void mqttCallback(char *topic, byte *payload, unsigned int length) {
   StaticJsonDocument<256> doc;
   DeserializationError err = deserializeJson(doc, payload, length);
   if (err) {
     Serial.printf("[MQTT] JSON parse error: %s\n", err.c_str());
     return;
   }
-  
+
   int channel = doc["channel"] | 0;
   bool isOn = false;
   if (doc.containsKey("is_on")) {
     isOn = doc["is_on"].as<bool>();
   } else if (doc.containsKey("state")) {
-    const char* st = doc["state"];
-    isOn = (String(st).equalsIgnoreCase("ON") || String(st) == "1" || String(st).equalsIgnoreCase("true"));
+    const char *st = doc["state"];
+    isOn = (String(st).equalsIgnoreCase("ON") || String(st) == "1" ||
+            String(st).equalsIgnoreCase("true"));
   } else if (doc.containsKey("value")) {
     isOn = doc["value"].as<int>() > 0;
   }
 
-  bool isAll = (channel == 0 || (doc.containsKey("all") && doc["all"].as<bool>()));
+  bool isAll =
+      (channel == 0 || (doc.containsKey("all") && doc["all"].as<bool>()));
   if (isAll) {
     for (int i = 1; i <= 6; i++) {
       setRelay(i, isOn);
     }
     publishState();
-    Serial.printf("[MQTT] ALL 6 Relays updated via MQTT: -> %s\n", isOn ? "ON" : "OFF");
+    Serial.printf("[MQTT] ALL 6 Relays updated via MQTT: -> %s\n",
+                  isOn ? "ON" : "OFF");
     return;
   }
 
   if (channel >= 1 && channel <= 6) {
     setRelay(channel, isOn);
     publishState();
-    Serial.printf("[MQTT] Relays updated via MQTT: CH%d -> %s\n", channel, isOn ? "ON" : "OFF");
+    Serial.printf("[MQTT] Relays updated via MQTT: CH%d -> %s\n", channel,
+                  isOn ? "ON" : "OFF");
   }
 }
 
 void connectMqtt() {
-  if (!MQTT_ENABLED || mqtt.connected() || WiFi.status() != WL_CONNECTED) return;
-  Serial.printf("[MQTT] Connecting to %s as %s...\n", MQTT_HOST, MQTT_CLIENT_ID);
+  if (!MQTT_ENABLED || mqtt.connected() || WiFi.status() != WL_CONNECTED)
+    return;
+  Serial.printf("[MQTT] Connecting to %s as %s...\n", MQTT_HOST,
+                MQTT_CLIENT_ID);
   if (mqtt.connect(MQTT_CLIENT_ID, MQTT_USERNAME, MQTT_PASSWORD)) {
     Serial.println("[MQTT] Connected to AIOTA MQTT Broker!");
     mqtt.subscribe(MQTT_TOPIC_COMMAND);
-    Serial.printf("[MQTT] Subscribed to command topic: %s\n", MQTT_TOPIC_COMMAND);
+    Serial.printf("[MQTT] Subscribed to command topic: %s\n",
+                  MQTT_TOPIC_COMMAND);
     publishState();
   } else {
-    Serial.printf("[MQTT] Connection failed, rc=%d. Will retry.\n", mqtt.state());
+    Serial.printf("[MQTT] Connection failed, rc=%d. Will retry.\n",
+                  mqtt.state());
   }
 }
 
 void sendHeartbeat() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED)
+    return;
   HTTPClient http;
   http.begin(String(API_BASE) + "/api/telemetry");
   http.addHeader("Content-Type", "application/json");
-  http.setTimeout(350); // Ultra-low 350ms timeout so telemetry never blocks relay switching
+  http.setTimeout(
+      350); // Ultra-low 350ms timeout so telemetry never blocks relay switching
 
   float temp = 0.0, hum = 0.0;
   bool hasSensor = readAM2315C(temp, hum);
@@ -250,7 +272,8 @@ void sendHeartbeat() {
   // Robust debounced PIR sampling (5 samples across 2ms)
   int pirHighCount = 0;
   for (int s = 0; s < 5; s++) {
-    if (digitalRead(PIR_PIN) == HIGH) pirHighCount++;
+    if (digitalRead(PIR_PIN) == HIGH)
+      pirHighCount++;
     delayMicroseconds(500);
   }
   bool rawPinLevel = (pirHighCount >= 4);
@@ -260,7 +283,8 @@ void sendHeartbeat() {
   if (millis() < 30000) {
     motion = false;
   }
-  Serial.printf("[PIR] GPIO%u (H1 Pin 15) Raw: %d | Filtered Motion: %s\n", PIR_PIN, rawPinLevel ? 1 : 0, motion ? "OCCUPIED" : "CLEAR");
+  Serial.printf("[PIR] GPIO%u (H1 Pin 15) Raw: %d | Filtered Motion: %s\n",
+                PIR_PIN, rawPinLevel ? 1 : 0, motion ? "OCCUPIED" : "CLEAR");
 
   int rawAir = analogRead(AIR_QUALITY_PIN);
   float airAqi = map(rawAir, 0, 4095, 10, 200);
@@ -288,7 +312,8 @@ void sendHeartbeat() {
     char telePayload[256];
     serializeJson(doc, telePayload);
     mqtt.publish(MQTT_TOPIC_TELEMETRY, telePayload);
-    Serial.printf("[MQTT] Telemetry published to %s: %s\n", MQTT_TOPIC_TELEMETRY, telePayload);
+    Serial.printf("[MQTT] Telemetry published to %s: %s\n",
+                  MQTT_TOPIC_TELEMETRY, telePayload);
   }
 }
 
@@ -298,7 +323,8 @@ void handleHttpRelay() {
   localServer.sendHeader("Access-Control-Allow-Headers", "*");
 
   if (!localServer.hasArg("plain")) {
-    localServer.send(400, "application/json", "{\"error\":\"missing JSON body\"}");
+    localServer.send(400, "application/json",
+                     "{\"error\":\"missing JSON body\"}");
     return;
   }
   StaticJsonDocument<128> doc;
@@ -307,7 +333,8 @@ void handleHttpRelay() {
     return;
   }
   int channel = doc["channel"] | 0;
-  bool isAll = (channel == 0 || (doc.containsKey("all") && doc["all"].as<bool>()));
+  bool isAll =
+      (channel == 0 || (doc.containsKey("all") && doc["all"].as<bool>()));
   bool isOn = doc["is_on"] | false;
 
   if (isAll) {
@@ -321,12 +348,14 @@ void handleHttpRelay() {
   }
 
   if (channel < 1 || channel > 6) {
-    localServer.send(400, "application/json", "{\"error\":\"channel must be 1..6\"}");
+    localServer.send(400, "application/json",
+                     "{\"error\":\"channel must be 1..6\"}");
     return;
   }
   setRelay(channel, isOn);
   localServer.send(200, "application/json", "{\"ok\":true}");
-  Serial.printf("[HTTP] Relays updated: CH%d set to %s\n", channel, isOn ? "ON" : "OFF");
+  Serial.printf("[HTTP] Relays updated: CH%d set to %s\n", channel,
+                isOn ? "ON" : "OFF");
   publishState();
 }
 
@@ -340,19 +369,22 @@ void handleHttpStatus() {
   // Instant debounced PIR sampling (5 samples across 2ms)
   int pirHigh = 0;
   for (int s = 0; s < 5; s++) {
-    if (digitalRead(PIR_PIN) == HIGH) pirHigh++;
+    if (digitalRead(PIR_PIN) == HIGH)
+      pirHigh++;
     delayMicroseconds(500);
   }
   bool rawPinLevel = (pirHigh >= 4);
   bool motion = (PIR_ACTIVE_HIGH ? rawPinLevel : !rawPinLevel);
-  if (millis() < 30000) motion = false;
+  if (millis() < 30000)
+    motion = false;
 
   doc["motion"] = motion;
   doc["pir_raw"] = rawPinLevel ? 1 : 0;
   doc["pir_pin"] = PIR_PIN;
 
   JsonArray relays = doc.createNestedArray("relays");
-  for (int i = 0; i < 6; i++) relays.add(relayState[i]);
+  for (int i = 0; i < 6; i++)
+    relays.add(relayState[i]);
   String out;
   serializeJson(doc, out);
   localServer.send(200, "application/json", out);
@@ -435,7 +467,8 @@ void setup() {
   }
 
   // Sensor Inputs
-  // Force hardware internal pull-down on PIR input (GPIO 4 is Pin 15 on Header H1)
+  // Force hardware internal pull-down on PIR input (GPIO 4 is Pin 15 on Header
+  // H1)
   gpio_reset_pin((gpio_num_t)PIR_PIN);
   gpio_set_direction((gpio_num_t)PIR_PIN, GPIO_MODE_INPUT);
   gpio_pulldown_en((gpio_num_t)PIR_PIN);
@@ -454,7 +487,8 @@ void setup() {
   if (connectToAvailableWifi()) {
     Serial.println("\n==========================================");
     Serial.printf("[WIFI] Connected to %s!\n", WiFi.SSID().c_str());
-    Serial.printf("[WIFI] ESP32 IP Address: %s\n", WiFi.localIP().toString().c_str());
+    Serial.printf("[WIFI] ESP32 IP Address: %s\n",
+                  WiFi.localIP().toString().c_str());
     Serial.printf("[WIFI] Backend API Target: %s\n", API_BASE);
     Serial.println("==========================================\n");
   } else {
@@ -466,6 +500,7 @@ void setup() {
   // Web Server Routes
   localServer.on("/api/relay", HTTP_OPTIONS, []() {
     localServer.sendHeader("Access-Control-Allow-Origin", "*");
+    localServer.sendHeader("Access-Control-Allow-Private-Network", "true");
     localServer.sendHeader("Access-Control-Allow-Methods", "POST,GET,OPTIONS");
     localServer.sendHeader("Access-Control-Allow-Headers", "*");
     localServer.send(204);
@@ -527,10 +562,14 @@ void setup() {
   });
   localServer.on("/health", HTTP_GET, []() {
     localServer.sendHeader("Access-Control-Allow-Origin", "*");
-    localServer.send(200, "application/json", "{\"status\":\"ok\",\"hardware\":\"Waveshare ESP32-S3 6CH\"}");
+    localServer.sendHeader("Access-Control-Allow-Private-Network", "true");
+    localServer.send(
+        200, "application/json",
+        "{\"status\":\"ok\",\"hardware\":\"Waveshare ESP32-S3 6CH\"}");
   });
   localServer.begin();
-  Serial.printf("[HTTP] Local command server listening on http://%s:80\n", WiFi.localIP().toString().c_str());
+  Serial.printf("[HTTP] Local command server listening on http://%s:80\n",
+                WiFi.localIP().toString().c_str());
 
   if (MQTT_ENABLED) {
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
