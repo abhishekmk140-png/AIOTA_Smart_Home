@@ -193,7 +193,7 @@ export default function App() {
       setDevices(d)
       if (d.length > 0 && d[0].ip_address) {
         const boardIp = d[0].ip_address
-        setEsp32Ip((prev) => (!prev || prev === '192.168.1.11' || prev === '192.168.1.34' || prev === '192.168.1.8' ? boardIp : prev))
+        setEsp32Ip((prev) => (!prev || prev === '192.168.1.11' || prev === '192.168.1.34' || prev === '192.168.1.8' || prev === '192.168.1.22' ? boardIp : prev))
         localStorage.setItem('aiota-esp32-ip', boardIp)
       }
       if (r.length > 0) {
