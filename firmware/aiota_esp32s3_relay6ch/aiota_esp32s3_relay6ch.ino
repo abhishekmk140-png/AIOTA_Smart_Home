@@ -13,6 +13,8 @@
 */
 
 #include <WiFi.h>
+#include <WiFiMulti.h>
+#include <Preferences.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
 #include <PubSubClient.h>
@@ -20,9 +22,23 @@
 #include <Wire.h>
 #include "driver/gpio.h"
 
-// Wi-Fi Configuration
-const char* WIFI_SSID = "Airtel_AIOTA.tech";
-const char* WIFI_PASSWORD = "Aiota.7372";
+// Wi-Fi Multi-Network Configuration (add all available Wi-Fi networks here)
+struct WifiCredential {
+  const char* ssid;
+  const char* password;
+};
+
+const WifiCredential KNOWN_NETWORKS[] = {
+  {"Airtel_AIOTA.tech", "Aiota.7372"},
+  // Add more available Wi-Fi networks below:
+  // {"MyMobileHotspot", "hotspot-password"},
+  // {"OfficeBackupWiFi", "backup-password"},
+};
+const size_t KNOWN_NETWORKS_COUNT = sizeof(KNOWN_NETWORKS) / sizeof(KNOWN_NETWORKS[0]);
+const char* AP_FALLBACK_SSID = "AIOTA-ESP32-Setup";
+
+WiFiMulti wifiMulti;
+Preferences wifiPrefs;
 
 // Node Identity (set uniquely for each board: aiota-living, aiota-bedroom, aiota-kitchen)
 const char* NODE_ID = "aiota-living";
@@ -342,6 +358,71 @@ void handleHttpStatus() {
   localServer.send(200, "application/json", out);
 }
 
+void loadSavedWifiNetworks() {
+  for (size_t i = 0; i < KNOWN_NETWORKS_COUNT; i++) {
+    wifiMulti.addAP(KNOWN_NETWORKS[i].ssid, KNOWN_NETWORKS[i].password);
+  }
+  wifiPrefs.begin("aiota-wifi", true);
+  int savedCount = wifiPrefs.getInt("count", 0);
+  for (int i = 0; i < savedCount && i < 10; i++) {
+    String s = wifiPrefs.getString(("s" + String(i)).c_str(), "");
+    String p = wifiPrefs.getString(("p" + String(i)).c_str(), "");
+    if (s.length() > 0) {
+      wifiMulti.addAP(s.c_str(), p.c_str());
+    }
+  }
+  wifiPrefs.end();
+}
+
+void saveWifiNetwork(const String& ssid, const String& password) {
+  wifiPrefs.begin("aiota-wifi", false);
+  int count = wifiPrefs.getInt("count", 0);
+  for (int i = 0; i < count && i < 10; i++) {
+    if (wifiPrefs.getString(("s" + String(i)).c_str(), "") == ssid) {
+      wifiPrefs.putString(("p" + String(i)).c_str(), password);
+      wifiPrefs.end();
+      return;
+    }
+  }
+  int idx = count < 10 ? count : 0;
+  wifiPrefs.putString(("s" + String(idx)).c_str(), ssid);
+  wifiPrefs.putString(("p" + String(idx)).c_str(), password);
+  if (count < 10) wifiPrefs.putInt("count", count + 1);
+  wifiPrefs.end();
+}
+
+bool connectToAvailableWifi() {
+  Serial.println("[WIFI] Scanning and connecting to best available Wi-Fi...");
+  if (wifiMulti.run(8000) == WL_CONNECTED) {
+    return true;
+  }
+
+  // Fallback: try strongest open Wi-Fi network if no known network is in range
+  int n = WiFi.scanNetworks();
+  int bestOpenIdx = -1;
+  int bestRssi = -999;
+  for (int i = 0; i < n; i++) {
+    if (WiFi.encryptionType(i) == WIFI_AUTH_OPEN && WiFi.RSSI(i) > bestRssi && WiFi.SSID(i).length() > 0) {
+      bestRssi = WiFi.RSSI(i);
+      bestOpenIdx = i;
+    }
+  }
+  if (bestOpenIdx >= 0) {
+    String openSsid = WiFi.SSID(bestOpenIdx);
+    WiFi.scanDelete();
+    Serial.printf("[WIFI] Trying open network: %s...\n", openSsid.c_str());
+    WiFi.begin(openSsid.c_str());
+    unsigned long start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < 8000) {
+      delay(250);
+    }
+    if (WiFi.status() == WL_CONNECTED) return true;
+  } else {
+    WiFi.scanDelete();
+  }
+  return false;
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1000);
@@ -364,27 +445,22 @@ void setup() {
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
   initAM2315C();
 
-  // Wi-Fi Connection
+  // Wi-Fi Multi-Network Connection
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.persistent(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.printf("[WIFI] Connecting to %s...", WIFI_SSID);
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println();
+  loadSavedWifiNetworks();
 
-  if (WiFi.status() == WL_CONNECTED) {
+  if (connectToAvailableWifi()) {
     Serial.println("\n==========================================");
-    Serial.printf("[WIFI] Connected to %s!\n", WIFI_SSID);
+    Serial.printf("[WIFI] Connected to %s!\n", WiFi.SSID().c_str());
     Serial.printf("[WIFI] ESP32 IP Address: %s\n", WiFi.localIP().toString().c_str());
     Serial.printf("[WIFI] Backend API Target: %s\n", API_BASE);
     Serial.println("==========================================\n");
   } else {
-    Serial.println("[WIFI] Connection timed out; running in offline AP/recovery fallback.");
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAP(AP_FALLBACK_SSID);
+    Serial.printf("[WIFI] No known/open network connected; AP fallback active: %s (192.168.4.1)\n", AP_FALLBACK_SSID);
   }
 
   // Web Server Routes
@@ -396,6 +472,59 @@ void setup() {
   });
   localServer.on("/api/relay", HTTP_POST, handleHttpRelay);
   localServer.on("/api/status", HTTP_GET, handleHttpStatus);
+  localServer.on("/api/wifi", HTTP_GET, []() {
+    localServer.sendHeader("Access-Control-Allow-Origin", "*");
+    int n = WiFi.scanNetworks();
+    String curSsid = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "";
+    DynamicJsonDocument doc(2048);
+    JsonObject conn = doc.createNestedObject("connected");
+    conn["ssid"] = curSsid;
+    conn["ip_address"] = WiFi.localIP().toString();
+    conn["signal"] = WiFi.RSSI();
+    JsonArray nets = doc.createNestedArray("networks");
+    for (int i = 0; i < n && i < 15; i++) {
+      String s = WiFi.SSID(i);
+      if (s.length() == 0) continue;
+      JsonObject item = nets.createNestedObject();
+      item["ssid"] = s;
+      int rssi = WiFi.RSSI(i);
+      item["signal"] = constrain(2 * (rssi + 100), 0, 100);
+      item["authentication"] = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "Open" : "WPA2-Personal";
+      item["connected"] = (s == curSsid);
+    }
+    WiFi.scanDelete();
+    String out;
+    serializeJson(doc, out);
+    localServer.send(200, "application/json", out);
+  });
+  localServer.on("/api/wifi/connect", HTTP_POST, []() {
+    localServer.sendHeader("Access-Control-Allow-Origin", "*");
+    if (!localServer.hasArg("plain")) {
+      localServer.send(400, "application/json", "{\"error\":\"missing JSON body\"}");
+      return;
+    }
+    StaticJsonDocument<256> doc;
+    if (deserializeJson(doc, localServer.arg("plain"))) {
+      localServer.send(400, "application/json", "{\"error\":\"invalid JSON\"}");
+      return;
+    }
+    String ssid = doc["ssid"] | "";
+    String password = doc["password"] | "";
+    if (ssid.length() == 0) {
+      localServer.send(400, "application/json", "{\"error\":\"ssid required\"}");
+      return;
+    }
+    saveWifiNetwork(ssid, password);
+    wifiMulti.addAP(ssid.c_str(), password.c_str());
+    WiFi.begin(ssid.c_str(), password.c_str());
+    unsigned long start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < 8000) {
+      delay(250);
+    }
+    bool ok = (WiFi.status() == WL_CONNECTED);
+    String resp = String("{\"ok\":") + (ok ? "true" : "false") + ",\"ssid\":\"" + ssid + "\",\"ip_address\":\"" + WiFi.localIP().toString() + "\"}";
+    localServer.send(ok ? 200 : 500, "application/json", resp);
+  });
   localServer.on("/health", HTTP_GET, []() {
     localServer.sendHeader("Access-Control-Allow-Origin", "*");
     localServer.send(200, "application/json", "{\"status\":\"ok\",\"hardware\":\"Waveshare ESP32-S3 6CH\"}");
@@ -414,10 +543,12 @@ void loop() {
 
   if (WiFi.status() != WL_CONNECTED) {
     static unsigned long lastWifiRetry = 0;
-    if (millis() - lastWifiRetry > 6000) {
+    if (millis() - lastWifiRetry > 8000) {
       lastWifiRetry = millis();
-      Serial.println("[WIFI] Disconnected! Attempting auto-reconnect to Wi-Fi...");
-      WiFi.reconnect();
+      Serial.println("[WIFI] Disconnected! Scanning for any available Wi-Fi...");
+      if (connectToAvailableWifi()) {
+        Serial.printf("[WIFI] Reconnected to %s (%s)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+      }
     }
   } else {
     if (MQTT_ENABLED) {
