@@ -1,6 +1,6 @@
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse, WifiScanResponse } from './types'
 
-export const DEFAULT_REMOTE_BACKEND = 'https://congressional-violations-treat-there.trycloudflare.com'
+export const DEFAULT_REMOTE_BACKEND = 'https://samuel-insured-proceedings-asp.trycloudflare.com'
 
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
@@ -37,10 +37,10 @@ export function getWsUrl(): string {
   return import.meta.env.VITE_WS_URL || 'ws://localhost:5173/ws'
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, timeoutMs = 4500): Promise<T> {
   const base = getApiBase()
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 4500)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch(`${base}${path}`, {
       ...init,
@@ -69,8 +69,8 @@ export const api = {
   deleteDevice: (id: number) => request<void>(`/api/devices/${id}`, { method: 'DELETE' }),
   toggle: (id: number, is_on: boolean) => request<Device>(`/api/devices/${id}/relay`, { method: 'PATCH', body: JSON.stringify({ is_on }) }),
   updateNetwork: (id: number, ip_address: string) => request<Device>(`/api/devices/${id}/network`, { method: 'PATCH', body: JSON.stringify({ ip_address }) }),
-  setBoardIp: (ip_address: string, node_id?: string) => request<{ ok: boolean; ip_address: string }>('/api/devices/set-board-ip', { method: 'POST', body: JSON.stringify({ ip_address, node_id }) }),
-  pingBoard: (ip_address: string) => request<{ online: boolean; hardware?: string; ip_address?: string; error?: string }>('/api/devices/ping-board', { method: 'POST', body: JSON.stringify({ ip_address }) }),
+  setBoardIp: (ip_address: string, node_id?: string) => request<{ ok: boolean; ip_address: string }>('/api/devices/set-board-ip', { method: 'POST', body: JSON.stringify({ ip_address, node_id }) }, 12000),
+  pingBoard: (ip_address: string) => request<{ online: boolean; hardware?: string; ip_address?: string; error?: string }>('/api/devices/ping-board', { method: 'POST', body: JSON.stringify({ ip_address }) }, 12000),
 
   // Telemetry & Activities
   telemetry: () => request<Telemetry[]>('/api/telemetry'),
@@ -90,11 +90,12 @@ export const api = {
 
   // Hardware Nodes & Wi-Fi Scan
   nodes: () => request<NodeStatus[]>('/api/nodes'),
-  wifiNetworks: () => request<WifiScanResponse>('/api/nodes/wifi'),
+  wifiNetworks: () => request<WifiScanResponse>('/api/nodes/wifi', undefined, 12000),
   connectWifi: (ssid: string) =>
     request<{ ok: boolean; connected: boolean; ssid: string; ip_address?: string | null; message: string }>(
       '/api/nodes/wifi/connect',
-      { method: 'POST', body: JSON.stringify({ ssid }) }
+      { method: 'POST', body: JSON.stringify({ ssid }) },
+      12000
     ),
 
   // AI Voice Assistant

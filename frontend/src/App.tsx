@@ -756,16 +756,28 @@ export default function App() {
         } catch { }
       }
       const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:'
-      setEsp32Status(
-        isHttps
-          ? 'Backend offline: Deploy render.yaml to control ESP32 when laptop is off'
-          : 'Unreachable: Failed to connect'
-      )
-      setError(
-        isHttps
-          ? 'Laptop backend is off. Deploy backend/ via render.yaml (MQTT) to reach ESP32 from Vercel when laptop is off.'
-          : `Cannot reach ESP32 at ${esp32Ip.trim()}`
-      )
+      let backendOnline = false
+      try {
+        const h = await fetch(`${apiHostInput.trim().replace(/\/+$/, '') || window.location.origin}/api/health`, {
+          signal: AbortSignal.timeout(2500),
+        })
+        backendOnline = h.ok
+      } catch { }
+      if (backendOnline) {
+        setEsp32Status(`Unreachable: ESP32 not responding at ${esp32Ip.trim()}`)
+        setError(`ESP32 did not respond at ${esp32Ip.trim()}`)
+      } else {
+        setEsp32Status(
+          isHttps
+            ? 'Backend offline: Deploy render.yaml to control ESP32 when laptop is off'
+            : 'Unreachable: Failed to connect'
+        )
+        setError(
+          isHttps
+            ? 'Laptop backend is off. Deploy backend/ via render.yaml (MQTT) to reach ESP32 from Vercel when laptop is off.'
+            : `Cannot reach ESP32 at ${esp32Ip.trim()}`
+        )
+      }
     } finally {
       setIsTestingEsp32(false)
     }
