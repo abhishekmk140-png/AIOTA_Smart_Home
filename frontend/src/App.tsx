@@ -138,7 +138,14 @@ export default function App() {
 
   // Settings Wi-Fi & Host state
   const [wifiStatus, setWifiStatus] = useState('Connected (192.168.1.11)')
-  const [wifiNetworks, setWifiNetworks] = useState<WifiNetworkInfo[]>([])
+  const [wifiNetworks, setWifiNetworks] = useState<WifiNetworkInfo[]>(() => {
+    try {
+      const raw = localStorage.getItem('aiota-cached-wifi')
+      return raw ? JSON.parse(raw) : []
+    } catch {
+      return []
+    }
+  })
   const [isScanningWifi, setIsScanningWifi] = useState(false)
   const [connectingSsid, setConnectingSsid] = useState<string | null>(null)
   const [apiHostInput, setApiHostInput] = useState(() => {
@@ -220,18 +227,44 @@ export default function App() {
     setIsScanningWifi(true)
     try {
       const res = await api.wifiNetworks()
-      setWifiNetworks(res.networks || [])
+      const nets = res.networks || []
+      setWifiNetworks(nets)
+      localStorage.setItem('aiota-cached-wifi', JSON.stringify(nets))
       if (res.connected?.ssid) {
         const ip = res.connected.ip_address || '192.168.1.11'
         const sig = res.connected.signal != null ? ` · ${res.connected.signal}%` : ''
         setWifiStatus(`Connected: ${res.connected.ssid} (${ip}${sig})`)
       }
     } catch {
-      // Keep previous list if offline
+      // Fallback 1: Try direct ESP32 Wi-Fi scan when on local HTTP
+      let loaded = false
+      if (typeof window !== 'undefined' && window.location.protocol === 'http:' && esp32Ip.trim()) {
+        try {
+          const r = await fetch(`http://${esp32Ip.trim()}/api/wifi`, { signal: AbortSignal.timeout(3500) })
+          if (r.ok) {
+            const data = await r.json()
+            if (Array.isArray(data.networks)) {
+              setWifiNetworks(data.networks)
+              localStorage.setItem('aiota-cached-wifi', JSON.stringify(data.networks))
+              if (data.connected?.ssid) {
+                setWifiStatus(`ESP32 Connected: ${data.connected.ssid} (${esp32Ip.trim()})`)
+              }
+              loaded = true
+            }
+          }
+        } catch { }
+      }
+      // Fallback 2: Restore last cached Wi-Fi networks when laptop backend is offline
+      if (!loaded) {
+        try {
+          const cached = localStorage.getItem('aiota-cached-wifi')
+          if (cached) setWifiNetworks(JSON.parse(cached))
+        } catch { }
+      }
     } finally {
       setIsScanningWifi(false)
     }
-  }, [])
+  }, [esp32Ip])
 
   useEffect(() => {
     if (tab !== 'settings') return
@@ -711,8 +744,28 @@ export default function App() {
         setError(`Could not reach ESP32 at ${esp32Ip.trim()}`)
       }
     } catch {
-      setEsp32Status('Unreachable: Failed to connect')
-      setError(`Cannot reach ESP32 at ${esp32Ip.trim()}`)
+      // Fallback: try direct LAN probe when opened over local HTTP
+      if (typeof window !== 'undefined' && window.location.protocol === 'http:') {
+        try {
+          const r = await fetch(`http://${esp32Ip.trim()}/health`, { signal: AbortSignal.timeout(3000) })
+          if (r.ok) {
+            setEsp32Status(`Connected: Waveshare ESP32-S3 6CH (Direct LAN ${esp32Ip.trim()})`)
+            setToastMsg(`Waveshare ESP32-S3 reached directly at ${esp32Ip.trim()}`)
+            return
+          }
+        } catch { }
+      }
+      const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:'
+      setEsp32Status(
+        isHttps
+          ? 'Backend offline: Deploy render.yaml to control ESP32 when laptop is off'
+          : 'Unreachable: Failed to connect'
+      )
+      setError(
+        isHttps
+          ? 'Laptop backend is off. Deploy backend/ via render.yaml (MQTT) to reach ESP32 from Vercel when laptop is off.'
+          : `Cannot reach ESP32 at ${esp32Ip.trim()}`
+      )
     } finally {
       setIsTestingEsp32(false)
     }

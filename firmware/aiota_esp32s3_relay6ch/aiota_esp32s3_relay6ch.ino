@@ -390,14 +390,46 @@ void setup() {
   // Web Server Routes
   localServer.on("/api/relay", HTTP_OPTIONS, []() {
     localServer.sendHeader("Access-Control-Allow-Origin", "*");
+    localServer.sendHeader("Access-Control-Allow-Private-Network", "true");
     localServer.sendHeader("Access-Control-Allow-Methods", "POST,GET,OPTIONS");
     localServer.sendHeader("Access-Control-Allow-Headers", "*");
     localServer.send(204);
   });
   localServer.on("/api/relay", HTTP_POST, handleHttpRelay);
   localServer.on("/api/status", HTTP_GET, handleHttpStatus);
+  localServer.on("/api/wifi", HTTP_GET, []() {
+    localServer.sendHeader("Access-Control-Allow-Origin", "*");
+    localServer.sendHeader("Access-Control-Allow-Private-Network", "true");
+    int n = WiFi.scanNetworks();
+    String curSsid = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : "";
+    DynamicJsonDocument doc(2048);
+    JsonObject conn = doc.createNestedObject("connected");
+    conn["ssid"] = curSsid;
+    conn["ip_address"] = WiFi.localIP().toString();
+    conn["signal"] = WiFi.RSSI();
+    JsonArray nets = doc.createNestedArray("networks");
+    for (int i = 0; i < n && i < 15; i++) {
+      String s = WiFi.SSID(i);
+      if (s.length() == 0) continue;
+      JsonObject item = nets.createNestedObject();
+      item["ssid"] = s;
+      int rssi = WiFi.RSSI(i);
+      int pct = constrain(2 * (rssi + 100), 0, 100);
+      item["signal"] = pct;
+      item["authentication"] = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "Open" : "WPA2-Personal";
+      item["band"] = "2.4 GHz";
+      item["connected"] = (s == curSsid);
+      item["in_range"] = true;
+      item["saved"] = (s == String(WIFI_SSID));
+    }
+    WiFi.scanDelete();
+    String out;
+    serializeJson(doc, out);
+    localServer.send(200, "application/json", out);
+  });
   localServer.on("/health", HTTP_GET, []() {
     localServer.sendHeader("Access-Control-Allow-Origin", "*");
+    localServer.sendHeader("Access-Control-Allow-Private-Network", "true");
     localServer.send(200, "application/json", "{\"status\":\"ok\",\"hardware\":\"Waveshare ESP32-S3 6CH\"}");
   });
   localServer.begin();
