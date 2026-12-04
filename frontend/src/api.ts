@@ -1,6 +1,6 @@
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse, WifiScanResponse } from './types'
 
-export const DEFAULT_REMOTE_BACKEND = 'https://samuel-insured-proceedings-asp.trycloudflare.com'
+export const DEFAULT_REMOTE_BACKEND = 'https://booth-aircraft-suffering-society.trycloudflare.com'
 
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
