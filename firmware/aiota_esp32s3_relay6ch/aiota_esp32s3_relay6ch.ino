@@ -488,6 +488,7 @@ void setup() {
   loadSavedWifiNetworks();
 
   if (connectToAvailableWifi()) {
+    WiFi.setSleep(false); // Ensure modem sleep stays off after WiFi.begin/WiFiMulti
     Serial.println("\n==========================================");
     Serial.printf("[WIFI] Connected to %s!\n", WiFi.SSID().c_str());
     Serial.printf("[WIFI] ESP32 IP Address: %s\n",
@@ -570,6 +571,7 @@ void setup() {
         200, "application/json",
         "{\"status\":\"ok\",\"hardware\":\"Waveshare ESP32-S3 6CH\"}");
   });
+  localServer.enableDelay(false); // Disable Nagle's algorithm for instant <20ms HTTP response
   localServer.begin();
   Serial.printf("[HTTP] Local command server listening on http://%s:80\n",
                 WiFi.localIP().toString().c_str());
@@ -591,6 +593,7 @@ void loop() {
       lastWifiRetry = millis();
       Serial.println("[WIFI] Disconnected! Scanning for any available Wi-Fi...");
       if (connectToAvailableWifi()) {
+        WiFi.setSleep(false);
         Serial.printf("[WIFI] Reconnected to %s (%s)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
       }
     }
