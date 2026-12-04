@@ -137,7 +137,12 @@ export default function App() {
   const [devIp, setDevIp] = useState('')
 
   // Settings Wi-Fi & Host state
-  const [wifiStatus, setWifiStatus] = useState('Connected (192.168.1.11)')
+  const isRemoteBrowser =
+    typeof window !== 'undefined' &&
+    (window.location.hostname.endsWith('vercel.app') || window.location.hostname.includes('trycloudflare.com'))
+  const [wifiStatus, setWifiStatus] = useState(
+    isRemoteBrowser ? 'Client: Mobile / Remote · Checking Host Wi-Fi...' : 'Host Wi-Fi: Connected (192.168.1.11)'
+  )
   const [wifiNetworks, setWifiNetworks] = useState<WifiNetworkInfo[]>(() => {
     try {
       const raw = localStorage.getItem('aiota-cached-wifi')
@@ -233,7 +238,13 @@ export default function App() {
       if (res.connected?.ssid) {
         const ip = res.connected.ip_address || '192.168.1.11'
         const sig = res.connected.signal != null ? ` · ${res.connected.signal}%` : ''
-        setWifiStatus(`Connected: ${res.connected.ssid} (${ip}${sig})`)
+        const navConn = (navigator as unknown as { connection?: { type?: string; effectiveType?: string } }).connection
+        const clientTag = navConn?.type === 'cellular'
+          ? 'Your Phone: Mobile Data · '
+          : isRemoteBrowser
+            ? 'Client: Remote · '
+            : ''
+        setWifiStatus(`${clientTag}Host Wi-Fi: ${res.connected.ssid} (${ip}${sig})`)
       }
     } catch {
       // Fallback 1: Try direct ESP32 Wi-Fi scan when on local HTTP
