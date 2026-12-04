@@ -80,6 +80,7 @@ PubSubClient mqtt(wifiClient);
 WebServer localServer(80);
 unsigned long lastHeartbeat = 0;
 bool sensorDetected = false;
+bool pendingStatusPublish = false;
 
 int relayLevel(bool on) {
   return (RELAY_ACTIVE_HIGH ? (on ? HIGH : LOW) : (on ? LOW : HIGH));
@@ -344,7 +345,7 @@ void handleHttpRelay() {
     }
     localServer.send(200, "application/json", "{\"ok\":true,\"all\":true}");
     Serial.printf("[HTTP] ALL 6 Relays switched to %s\n", isOn ? "ON" : "OFF");
-    publishState();
+    pendingStatusPublish = true;
     return;
   }
 
@@ -357,7 +358,7 @@ void handleHttpRelay() {
   localServer.send(200, "application/json", "{\"ok\":true}");
   Serial.printf("[HTTP] Relays updated: CH%d set to %s\n", channel,
                 isOn ? "ON" : "OFF");
-  publishState();
+  pendingStatusPublish = true;
 }
 
 void handleHttpStatus() {
@@ -607,6 +608,12 @@ void loop() {
     }
 
     localServer.handleClient();
+
+    if (pendingStatusPublish) {
+      pendingStatusPublish = false;
+      publishState();
+      localServer.handleClient();
+    }
 
     // Periodic telemetry heartbeat (every 15 seconds)
     if (millis() - lastHeartbeat > 15000) {
