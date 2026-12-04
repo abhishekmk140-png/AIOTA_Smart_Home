@@ -8,8 +8,9 @@ from typing import Optional
 
 # Reusable HTTP client with persistent connection pool & keep-alive
 # Eliminates TCP 3-way handshake on every relay toggle for sub-20ms latency
+_http_lock = threading.Lock()
 _http_pool = httpx.Client(
-    timeout=httpx.Timeout(0.8, connect=0.4),
+    timeout=httpx.Timeout(2.5, connect=1.0),
     limits=httpx.Limits(max_keepalive_connections=20, max_connections=40, keepalive_expiry=60.0),
 )
 
@@ -154,15 +155,16 @@ def get_active_board_ips(target_ip: Optional[str] = None) -> list[str]:
 
 
 def _post_relay_fast(ip: str, channel: int, is_on: bool) -> bool:
-    """Send relay command to a single IP with connection reuse and ultra-low timeout."""
+    """Send relay command to a single IP with thread-safe connection reuse."""
     clean_ip = ip.replace("http://", "").replace("https://", "").rstrip("/")
     url = f"http://{clean_ip}/api/relay" if ":" in clean_ip else f"http://{clean_ip}:80/api/relay"
     try:
-        res = _http_pool.post(
-            url,
-            json={"channel": channel, "is_on": is_on},
-            timeout=0.6,
-        )
+        with _http_lock:
+            res = _http_pool.post(
+                url,
+                json={"channel": channel, "is_on": is_on},
+                timeout=2.5,
+            )
         if res.status_code == 200:
             global _last_known_ip
             _last_known_ip = clean_ip
@@ -200,11 +202,12 @@ def _post_relay_all_on_ip(ip: str, is_on: bool, target_channels: list[int]) -> b
     clean_ip = ip.replace("http://", "").replace("https://", "").rstrip("/")
     url = f"http://{clean_ip}/api/relay" if ":" in clean_ip else f"http://{clean_ip}:80/api/relay"
     try:
-        res = _http_pool.post(
-            url,
-            json={"channel": 0, "all": True, "is_on": is_on},
-            timeout=0.6,
-        )
+        with _http_lock:
+            res = _http_pool.post(
+                url,
+                json={"channel": 0, "all": True, "is_on": is_on},
+                timeout=2.5,
+            )
         if res.status_code == 200:
             _last_known_ip = clean_ip
             print(f"[PHYSICAL RELAY] ALL RELAYS -> {'ON' if is_on else 'OFF'} sent in 1 batch packet to {url}")
@@ -213,12 +216,13 @@ def _post_relay_all_on_ip(ip: str, is_on: bool, target_channels: list[int]) -> b
         pass
 
     try:
-        for ch in target_channels:
-            _http_pool.post(
-                url,
-                json={"channel": ch, "is_on": is_on},
-                timeout=0.6,
-            )
+        with _http_lock:
+            for ch in target_channels:
+                _http_pool.post(
+                    url,
+                    json={"channel": ch, "is_on": is_on},
+                    timeout=2.5,
+                )
         _last_known_ip = clean_ip
         print(f"[PHYSICAL RELAY] ALL RELAYS -> {'ON' if is_on else 'OFF'} completed sequentially over keepalive {url}")
         return True
