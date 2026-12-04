@@ -263,11 +263,12 @@ void sendHeartbeat() {
   HTTPClient http;
   http.begin(String(API_BASE) + "/api/telemetry");
   http.addHeader("Content-Type", "application/json");
-  http.setTimeout(
-      350); // Ultra-low 350ms timeout so telemetry never blocks relay switching
+  http.setConnectTimeout(250);
+  http.setTimeout(250); // Ultra-low 250ms timeout so telemetry never blocks relay switching
 
   float temp = 0.0, hum = 0.0;
   bool hasSensor = readAM2315C(temp, hum);
+  localServer.handleClient();
 
   // Robust debounced PIR sampling (5 samples across 2ms)
   int pirHighCount = 0;
@@ -480,6 +481,7 @@ void setup() {
 
   // Wi-Fi Multi-Network Connection
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false); // Disable Wi-Fi modem sleep for instant <25ms relay HTTP response
   WiFi.setAutoReconnect(true);
   WiFi.persistent(true);
   loadSavedWifiNetworks();
@@ -572,6 +574,8 @@ void setup() {
                 WiFi.localIP().toString().c_str());
 
   if (MQTT_ENABLED) {
+    wifiClient.setTimeout(500);
+    mqtt.setSocketTimeout(1);
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
     mqtt.setCallback(mqttCallback);
   }
@@ -593,7 +597,7 @@ void loop() {
     if (MQTT_ENABLED) {
       static unsigned long lastMqttRetry = 0;
       if (!mqtt.connected()) {
-        if (millis() - lastMqttRetry > 5000) {
+        if (millis() - lastMqttRetry > 15000) {
           lastMqttRetry = millis();
           connectMqtt();
         }

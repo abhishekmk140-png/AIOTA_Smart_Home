@@ -10,7 +10,7 @@ from typing import Optional
 # Eliminates TCP 3-way handshake on every relay toggle for sub-20ms latency
 _http_lock = threading.Lock()
 _http_pool = httpx.Client(
-    timeout=httpx.Timeout(2.5, connect=1.0),
+    timeout=httpx.Timeout(1.5, connect=0.45),
     limits=httpx.Limits(max_keepalive_connections=20, max_connections=40, keepalive_expiry=60.0),
 )
 
