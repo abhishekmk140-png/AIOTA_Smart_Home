@@ -39,13 +39,20 @@ export function getWsUrl(): string {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase()
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
-  })
-  if (!res.ok) throw new Error((await res.text()) || `Request failed: ${res.status}`)
-  if (res.status === 204) return undefined as T
-  return res.json()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 4500)
+  try {
+    const res = await fetch(`${base}${path}`, {
+      ...init,
+      signal: init?.signal || controller.signal,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    })
+    if (!res.ok) throw new Error((await res.text()) || `Request failed: ${res.status}`)
+    if (res.status === 204) return undefined as T
+    return res.json()
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export const api = {

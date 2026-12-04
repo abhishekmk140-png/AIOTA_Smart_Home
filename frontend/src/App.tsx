@@ -12,6 +12,7 @@ import { Interactive3DHouse } from './Interactive3DHouse'
 import { NotificationsModal, type SmartAlert } from './NotificationsModal'
 import { AnalyticsView } from './AnalyticsView'
 import { RoomLiveTelemetry } from './RoomLiveTelemetry'
+import { loadCachedState, saveCachedState } from './offlineCache'
 import aiotaLogo from './assets/aiota-logo.png'
 
 type Tab = 'home' | 'automation' | 'analytics' | 'settings'
@@ -79,16 +80,17 @@ const sceneIconFor = (icon: string) =>
   icon === 'Sun' ? Sun : icon === 'Power' ? Power : icon === 'Zap' ? Zap : icon === 'Bot' ? Bot : Moon
 
 export default function App() {
+  const initialCache = useMemo(() => loadCachedState(), [])
   const [tab, setTab] = useState<Tab>('home')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('aiota-theme') as 'dark' | 'light') || 'dark')
-  const [selectedRoomId, setSelectedRoomId] = useState<number>(1)
+  const [selectedRoomId, setSelectedRoomId] = useState<number>(() => initialCache.rooms[0]?.id || 1)
 
-  const [rooms, setRooms] = useState<Room[]>([])
-  const [devices, setDevices] = useState<Device[]>([])
+  const [rooms, setRooms] = useState<Room[]>(() => initialCache.rooms)
+  const [devices, setDevices] = useState<Device[]>(() => initialCache.devices)
   const [telemetry, setTelemetry] = useState<Telemetry[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
-  const [scenes, setScenes] = useState<Scene[]>([])
-  const [nodes, setNodes] = useState<NodeStatus[]>([])
+  const [scenes, setScenes] = useState<Scene[]>(() => initialCache.scenes)
+  const [nodes, setNodes] = useState<NodeStatus[]>(() => initialCache.nodes)
   const [error, setError] = useState('')
   const [toastMsg, setToastMsg] = useState('')
 
@@ -196,6 +198,12 @@ export default function App() {
       setActivities(a)
       setScenes(scn)
       setNodes(nds)
+      saveCachedState({
+        rooms: r,
+        devices: d,
+        scenes: scn.length > 0 ? scn : undefined,
+        nodes: nds.length > 0 ? nds : undefined,
+      })
       setError('')
     } catch {
       console.warn('Backend sync paused, retrying...')
@@ -387,6 +395,7 @@ export default function App() {
 
     // Find all appliances sharing the exact same channel OR name in this particular room node
     let matchingPeerIds: number[] = []
+    let updatedDevices: Device[] = []
     setDevices((prev) => {
       matchingPeerIds = prev
         .filter((item) =>
@@ -395,37 +404,36 @@ export default function App() {
           item.node_id === d.node_id
         )
         .map((item) => item.id)
-      return prev.map((item) =>
+      updatedDevices = prev.map((item) =>
         matchingPeerIds.includes(item.id) ? { ...item, is_on: nextState } : item
       )
+      return updatedDevices
     })
 
     try {
       await api.toggle(d.id, nextState)
+      saveCachedState({ devices: updatedDevices })
     } catch {
-      // Revert if API fails
-      setDevices((prev) =>
-        prev.map((item) =>
-          matchingPeerIds.includes(item.id) ? { ...item, is_on: d.is_on } : item
-        )
-      )
-      setError('Relay command failed')
+      // Keep standalone mobile UI responsive when laptop backend is offline
+      saveCachedState({ devices: updatedDevices })
     }
   }, [])
 
   // 2. Room Master Toggle (Instant update)
   const handleToggleRoom = useCallback(async (roomId: number, isOn: boolean) => {
-    setDevices((prev) =>
-      prev.map((item) => (item.room_id === roomId ? { ...item, is_on: isOn } : item))
-    )
+    let updatedDevices: Device[] = []
+    setDevices((prev) => {
+      updatedDevices = prev.map((item) => (item.room_id === roomId ? { ...item, is_on: isOn } : item))
+      return updatedDevices
+    })
     setToastMsg(`Switched all devices in room ${isOn ? 'ON' : 'OFF'}`)
     setTimeout(() => setToastMsg(''), 2500)
 
     try {
       await api.toggleRoom(roomId, isOn)
+      saveCachedState({ devices: updatedDevices })
     } catch {
-      setError('Failed to switch all room devices')
-      refresh()
+      saveCachedState({ devices: updatedDevices })
     }
   }, [])
 

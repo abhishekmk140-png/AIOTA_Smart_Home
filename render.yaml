@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: aiota-smart-office-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: MQTT_ENABLED
+        value: "true"
+      - key: MQTT_HOST
+        value: "mqtt.aiota.tech"
+      - key: MQTT_PORT
+        value: "1883"
+      - key: SIMULATE_TELEMETRY
+        value: "true"
+      - key: ALLOW_VIRTUAL_RELAY
+        value: "true"
