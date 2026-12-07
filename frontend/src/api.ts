@@ -1,6 +1,5 @@
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse, WifiScanResponse } from './types'
-
-export const DEFAULT_REMOTE_BACKEND = 'https://conviction-induction-tourism-roland.trycloudflare.com'
+export const DEFAULT_REMOTE_BACKEND = 'https://deserve-airports-supports-humor.trycloudflare.com'
 
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
@@ -100,10 +99,14 @@ export const api = {
 
   // AI Voice Assistant
   assistantCommand: (text: string, current_room_id?: number | null) =>
-    request<AssistantResponse>('/api/assistant/command', {
-      method: 'POST',
-      body: JSON.stringify({ text, current_room_id: current_room_id ?? null }),
-    }),
+    request<AssistantResponse>(
+      '/api/assistant/command',
+      {
+        method: 'POST',
+        body: JSON.stringify({ text, current_room_id: current_room_id ?? null }),
+      },
+      12000
+    ),
 }
 
 export const wsUrl = getWsUrl()
