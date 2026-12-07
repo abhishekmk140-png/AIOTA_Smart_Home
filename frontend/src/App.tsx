@@ -165,8 +165,6 @@ export default function App() {
     const saved = localStorage.getItem('aiota-esp32-ip')
     return saved && saved !== '192.168.1.100' && saved !== '192.168.1.32' && saved !== '192.168.1.11' && saved !== '192.168.1.8' ? saved : '192.168.1.22'
   })
-  const [esp32Status, setEsp32Status] = useState<string | null>(null)
-  const [isTestingEsp32, setIsTestingEsp32] = useState(false)
 
   // Temperature & Humidity Sensor Calibration Offsets
   const tempOffset = (() => {
@@ -689,46 +687,6 @@ export default function App() {
     return testHostConnectionTarget()
   }
 
-  async function handleApplyEsp32Ip() {
-    if (!esp32Ip.trim()) return
-    try {
-      await api.setBoardIp(esp32Ip.trim())
-      localStorage.setItem('aiota-esp32-ip', esp32Ip.trim())
-      setToastMsg(`ESP32 hardware IP set to ${esp32Ip.trim()} across all relays`)
-      setTimeout(() => setToastMsg(''), 3000)
-      await refresh()
-    } catch {
-      setError('Failed to update ESP32 IP address')
-    }
-  }
-
-  async function handleTestEsp32() {
-    if (!esp32Ip.trim()) return
-    setIsTestingEsp32(true)
-    setEsp32Status(null)
-    try {
-      const res = await api.pingBoard(esp32Ip.trim())
-      if (res.online) {
-        const activeIp = res.ip_address || esp32Ip.trim()
-        if (res.ip_address && res.ip_address !== esp32Ip.trim()) {
-          setEsp32Ip(res.ip_address)
-          localStorage.setItem('aiota-esp32-ip', res.ip_address)
-        }
-        setEsp32Status(`Connected: Waveshare ESP32-S3 6CH (Active on ${activeIp})`)
-        setToastMsg(`Waveshare ESP32-S3 reached at ${activeIp}`)
-        await refresh()
-      } else {
-        setEsp32Status(`Unreachable: ${res.error || 'Connection failed'}`)
-        setError(`Could not reach ESP32 at ${esp32Ip.trim()}`)
-      }
-    } catch {
-      setEsp32Status('Unreachable: Failed to connect')
-      setError(`Cannot reach ESP32 at ${esp32Ip.trim()}`)
-    } finally {
-      setIsTestingEsp32(false)
-    }
-  }
-
   async function handleConnectWifi(ssid: string) {
     setConnectingSsid(ssid)
     setWifiStatus(`Connecting automatically to ${ssid}...`)
@@ -1055,62 +1013,6 @@ export default function App() {
           <div className="app-section">
             <div className="section-head-row">
               <h3>System Settings & Network</h3>
-            </div>
-
-            <h4 style={{ margin: '10px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
-              APPEARANCE & HARDWARE
-            </h4>
-            <div className="settings-grid">
-              {/* ESP32 Hardware Relays Board Configuration */}
-              <div className="room-master-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: 14 }}>ESP32-S3 Relay Hardware IP</h4>
-                    <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--muted)' }}>
-                      Active board: <strong>{devices[0]?.ip_address || '192.168.1.22'}</strong>
-                    </p>
-                  </div>
-                  {esp32Status && (
-                    <span
-                      className="node-pulse-badge"
-                      style={{
-                        fontSize: 10,
-                        padding: '3px 8px',
-                        color: esp32Status.includes('Connected') ? 'var(--green)' : 'var(--red)',
-                        borderColor: esp32Status.includes('Connected') ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)',
-                      }}
-                    >
-                      {esp32Status}
-                    </span>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <input
-                    className="sheet-input"
-                    style={{ marginBottom: 0, flex: '1 1 140px' }}
-                    value={esp32Ip}
-                    onChange={(e) => setEsp32Ip(e.target.value)}
-                    placeholder="e.g. 192.168.1.22"
-                  />
-                  <button
-                    className="btn-secondary"
-                    style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
-                    onClick={handleTestEsp32}
-                    disabled={isTestingEsp32}
-                  >
-                    <RefreshCw size={14} style={{ marginRight: 5 }} />
-                    {isTestingEsp32 ? 'Testing…' : 'Test'}
-                  </button>
-                  <button
-                    className="btn-primary"
-                    style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
-                    onClick={handleApplyEsp32Ip}
-                  >
-                    Apply
-                  </button>
-                </div>
-              </div>
             </div>
 
             <h4 style={{ margin: '18px 0 8px', fontSize: 12, color: 'var(--muted)', letterSpacing: 0.6 }}>
