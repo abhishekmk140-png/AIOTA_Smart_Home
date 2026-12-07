@@ -61,11 +61,13 @@ function playAssistantChime(kind: 'start' | 'done') {
     const gain = ctx.createGain()
     osc.type = 'sine'
     if (kind === 'start') {
-      osc.frequency.setValueAtTime(520, now)
-      osc.frequency.exponentialRampToValueAtTime(860, now + 0.11)
+      // Alexa-style ascending cyan activation chime
+      osc.frequency.setValueAtTime(587, now)
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.11)
     } else {
-      osc.frequency.setValueAtTime(740, now)
-      osc.frequency.exponentialRampToValueAtTime(980, now + 0.09)
+      // Subtle completion chime
+      osc.frequency.setValueAtTime(880, now)
+      osc.frequency.exponentialRampToValueAtTime(659, now + 0.09)
     }
     gain.gain.setValueAtTime(0.06, now)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14)
@@ -84,7 +86,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
     {
       id: 'welcome',
       role: 'assistant',
-      text: "Hi! I'm your AIOTA Assistant. Speak naturally to control lights, fans, AC, scenes, or check status.",
+      text: 'Hi, I\'m Jarvis. Say "Jarvis" anytime—or tap the mic—to control lights, fans, AC, scenes, or ask me anything.',
       suggestions: DEFAULT_SUGGESTIONS,
     },
   ])
@@ -93,7 +95,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
   const [isListening, setIsListening] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [voiceSpeak, setVoiceSpeak] = useState<boolean>(() => localStorage.getItem('aiota-voice-tts') !== 'false')
-  const [wakeWordEnabled, setWakeWordEnabled] = useState<boolean>(() => localStorage.getItem('aiota-wake-word') === 'true')
+  const [wakeWordEnabled, setWakeWordEnabled] = useState<boolean>(() => localStorage.getItem('aiota-wake-word') !== 'false')
   const [speechSupported] = useState<boolean>(() => getSpeechRecognitionCtor() !== null)
   const [micError, setMicError] = useState('')
 
@@ -132,8 +134,13 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
       isSpeakingRef.current = true
       window.speechSynthesis.cancel()
       const utter = new SpeechSynthesisUtterance(text)
-      utter.rate = 1.04
-      utter.pitch = 1.02
+      const voices = window.speechSynthesis.getVoices?.() || []
+      const preferredVoice = voices.find((v) =>
+        /en/i.test(v.lang) && /(aria|jenny|samantha|google us english|natural)/i.test(v.name)
+      )
+      if (preferredVoice) utter.voice = preferredVoice
+      utter.rate = 1.03
+      utter.pitch = 1.0
       utter.lang = 'en-US'
       let finished = false
       const doneSpeaking = () => {
@@ -160,6 +167,21 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
     setInterimText('')
     setMicError('')
 
+    // Alexa-style immediate stop/cancel handling
+    if (/^(?:jarvis|alexa)?[,:\s]*(stop|cancel|never\s*mind|be quiet|quiet)[!.\s]*$/i.test(text)) {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        isSpeakingRef.current = false
+        try { window.speechSynthesis.cancel() } catch { }
+      }
+      stopListening(true)
+      setMessages((prev) => [
+        ...prev,
+        { id: `u-${Date.now()}`, role: 'user', text },
+        { id: `a-${Date.now() + 1}`, role: 'assistant', text: 'Okay.', suggestions: DEFAULT_SUGGESTIONS },
+      ])
+      return
+    }
+
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', text }
     setMessages((prev) => [...prev, userMsg])
     setIsSending(true)
@@ -178,7 +200,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
       speakReply(res.reply, fromVoice)
       await onCommandApplied(res)
     } catch {
-      const errReply = "I couldn't reach the AIOTA backend right now. Please check your connection."
+      const errReply = "I couldn't reach the Jarvis backend right now. Please check your connection."
       setMessages((prev) => [
         ...prev,
         { id: `e-${Date.now()}`, role: 'assistant', text: errReply, suggestions: DEFAULT_SUGGESTIONS },
@@ -355,7 +377,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
     }
   }, [open])
 
-  // Optional passive Wake-Word listener ("Hey Google" / "Hey AIOTA") when sheet is closed
+  // Hands-free Alexa-style Wake-Word listener ("Jarvis" / "Hey Jarvis") when sheet is closed
   useEffect(() => {
     if (!wakeWordEnabled || open || isListening) {
       if (wakeRecRef.current) {
@@ -379,17 +401,23 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
       rec.continuous = true
       rec.interimResults = true
       rec.onresult = (event) => {
-        for (let i = 0; i < event.results.length; i++) {
+        const startIdx = event.resultIndex ?? 0
+        for (let i = startIdx; i < event.results.length; i++) {
           const phrase = (event.results[i][0]?.transcript || '').toLowerCase()
-          const wakeMatch = /\b(hey|ok|okay)\s+(google|aiota)\b(.*)$/i.exec(phrase)
+          const wakeMatch = /\b(?:(?:hey|ok|okay|hi|hello)\s+)?(jarvis|alexa|aiota)\b[,:\s]*(.*)$/i.exec(phrase)
           if (wakeMatch) {
+            const trailing = (wakeMatch[2] || '').trim()
+            if (!event.results[i].isFinal && trailing.length > 0) {
+              // Wait briefly for the user to finish speaking their command after "Jarvis..."
+              return
+            }
             rec.onend = null
             rec.onerror = null
             rec.onresult = null
             try { rec.abort() } catch { }
             wakeRecRef.current = null
             onOpenChange(true)
-            const trailing = (wakeMatch[3] || '').trim()
+            playAssistantChime('start')
             if (event.results[i].isFinal && trailing.length > 2) {
               manualListeningRef.current = true
               void submitCommand(trailing, true)
@@ -405,7 +433,11 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
           window.setTimeout(startWakeListener, 700)
         }
       }
-      rec.onerror = () => {
+      rec.onerror = (event) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          cancelled = true
+          return
+        }
         if (!cancelled && !openRef.current) {
           window.setTimeout(startWakeListener, 1500)
         }
@@ -430,11 +462,11 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
 
   return (
     <>
-      {/* Floating Google-Assistant Style 4-Color Voice FAB */}
+      {/* Floating Alexa-Style Cyan Voice FAB for Jarvis */}
       <button
         className={`gassist-fab ${isListening ? 'is-listening' : ''} ${wakeWordEnabled ? 'wake-active' : ''}`}
         onClick={handleOpenAndListen}
-        title={wakeWordEnabled ? 'AI Voice Assistant (Hey Google / Hey AIOTA active)' : 'Ask AI Voice Assistant'}
+        title={wakeWordEnabled ? 'Jarvis Voice Assistant (Say "Jarvis" anytime)' : 'Ask Jarvis'}
       >
         <span className="gassist-fab-ring" />
         <span className="gassist-fab-core">
@@ -442,7 +474,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
         </span>
       </button>
 
-      {/* Google Assistant Sheet Overlay */}
+      {/* Jarvis Assistant Sheet Overlay */}
       {open && (
         <div
           className="bottom-sheet-backdrop"
@@ -457,20 +489,15 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
             {/* Assistant Header */}
             <div className="gassist-header">
               <div className="gassist-brand">
-                <div className="gassist-four-dots" aria-hidden="true">
-                  <span className="gdot blue" />
-                  <span className="gdot red" />
-                  <span className="gdot yellow" />
-                  <span className="gdot green" />
-                </div>
+                <div className={`jarvis-orb ${isListening ? 'listening' : ''}`} aria-hidden="true" />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 16 }}>AIOTA Assistant</h3>
+                  <h3 style={{ margin: 0, fontSize: 16 }}>Jarvis</h3>
                   <small style={{ color: 'var(--muted)', fontSize: 11 }}>
                     {isListening
-                      ? 'Listening... Speak a command'
+                      ? 'Listening... Say a command'
                       : isSending
-                        ? 'Thinking...'
-                        : 'Tap mic below or type a command'}
+                        ? 'Jarvis is thinking...'
+                        : 'Say "Jarvis" or tap mic to speak'}
                   </small>
                 </div>
               </div>
@@ -494,7 +521,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
                 {speechSupported && (
                   <button
                     className={`gassist-wake-pill ${wakeWordEnabled ? 'active' : ''}`}
-                    title="Enable hands-free 'Hey Google / Hey AIOTA' wake word"
+                    title='Enable hands-free "Jarvis" wake word'
                     onClick={() => {
                       const next = !wakeWordEnabled
                       setWakeWordEnabled(next)
@@ -502,7 +529,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
                     }}
                   >
                     <Sparkles size={11} />
-                    {wakeWordEnabled ? 'Wake ON' : 'Wake OFF'}
+                    {wakeWordEnabled ? 'Jarvis ON' : 'Jarvis OFF'}
                   </button>
                 )}
                 <button
@@ -590,7 +617,7 @@ export const GoogleAssistant = forwardRef<GoogleAssistantHandle, GoogleAssistant
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void submitCommand(inputText, false)
                 }}
-                placeholder='Ask anything or say "Turn on lights"...'
+                placeholder='Ask Jarvis anything or say "Jarvis, turn on lights"...'
               />
               <button
                 className="btn-primary"
