@@ -374,8 +374,8 @@ export default function App() {
     }
     if (isArmed && isOccupied) {
       pushSmartAlert('pir-motion', {
-        title: 'Motion Detected (Armed)',
-        message: 'PIR sensor triggered motion while motion alerts are armed.',
+        title: 'Presence Detected (Armed)',
+        message: 'HMMD mmWave sensor detected presence while alerts are armed.',
         severity: 'critical',
         category: 'alert',
       })
