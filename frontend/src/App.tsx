@@ -176,8 +176,10 @@ export default function App() {
     return s ? parseFloat(s) : 0
   })()
   const pirInverted = localStorage.getItem('aiota-pir-inverted') === 'true'
+  const lastToggleAtRef = useRef(0)
 
   async function refresh() {
+    const startedAt = Date.now()
     try {
       const [r, d, t, a, scn, nds] = await Promise.all([
         api.rooms(),
@@ -188,7 +190,9 @@ export default function App() {
         api.nodes().catch(() => []),
       ])
       setRooms(r)
-      setDevices(d)
+      if (lastToggleAtRef.current <= startedAt) {
+        setDevices(d)
+      }
       if (d.length > 0 && d[0].ip_address) {
         const boardIp = d[0].ip_address
         setEsp32Ip((prev) => (!prev || prev === '192.168.1.11' || prev === '192.168.1.34' || prev === '192.168.1.8' || prev === '192.168.1.22' ? boardIp : prev))
@@ -399,6 +403,7 @@ export default function App() {
 
   // 1. Instant Optimistic Toggle (0ms visual latency) - Synced per room node
   const toggle = useCallback(async (d: Device, explicitState?: boolean) => {
+    lastToggleAtRef.current = Date.now()
     const nextState = explicitState !== undefined ? explicitState : !d.is_on
     const normName = d.name.trim().toLowerCase()
 
@@ -430,6 +435,7 @@ export default function App() {
 
   // 2. Room Master Toggle (Instant update)
   const handleToggleRoom = useCallback(async (roomId: number, isOn: boolean) => {
+    lastToggleAtRef.current = Date.now()
     let updatedDevices: Device[] = []
     setDevices((prev) => {
       updatedDevices = prev.map((item) => (item.room_id === roomId ? { ...item, is_on: isOn } : item))
