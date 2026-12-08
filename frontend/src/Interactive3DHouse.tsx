@@ -1054,10 +1054,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
                 </div>
               </div>
               <div className="house3d-sensor-pill">
-                {roomMotion ? <Users size={14} color="#ef4444" /> : <UserCheck size={14} color="#2da44e" />}
+                {roomMotion ? <Users size={14} color="#2da44e" /> : <UserCheck size={14} color="#64748b" />}
                 <div>
-                  <small>Motion</small>
-                  <b>{roomMotion ? 'Detected' : 'Clear'}</b>
+                  <small>HMMD mmWave</small>
+                  <b>{roomMotion ? 'Present' : 'Not Present'}</b>
                 </div>
               </div>
             </div>
