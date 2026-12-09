@@ -140,7 +140,7 @@ try {
         if (-not $cfProcess -and (Test-Path $CfExe)) {
             Log-Message "[WATCHDOG] Starting Cloudflare Quick Tunnel for port 8000..."
             if (Test-Path $CfLog) { Remove-Item $CfLog -Force -ErrorAction SilentlyContinue }
-            Start-Process -FilePath $CfExe -ArgumentList "tunnel --url http://localhost:8000 --logfile `"$CfLog`"" -WorkingDirectory $RootDir -WindowStyle Hidden
+            Start-Process -FilePath $CfExe -ArgumentList "tunnel --url http://127.0.0.1:8000 --logfile `"$CfLog`"" -WorkingDirectory $RootDir -WindowStyle Hidden
             Start-Sleep -Seconds 6
             $newUrl = Get-ActiveTunnelUrl
             if ($newUrl) {
