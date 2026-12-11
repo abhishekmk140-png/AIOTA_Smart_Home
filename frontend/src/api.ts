@@ -1,5 +1,5 @@
 import type { Room, Device, Telemetry, Activity, AutomationRule, Scene, NodeStatus, AssistantResponse, WifiScanResponse } from './types'
-export const DEFAULT_REMOTE_BACKEND ='https://motors-separated-authorization-macro.trycloudflare.com'
+export const DEFAULT_REMOTE_BACKEND ='https://las-massage-produced-johns.trycloudflare.com'
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
     let saved = localStorage.getItem('aiota-backend-url')
