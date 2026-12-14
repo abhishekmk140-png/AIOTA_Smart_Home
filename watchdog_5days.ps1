@@ -88,6 +88,7 @@ function Get-ActiveTunnelUrl {
 Log-Message "=== AIOTA Always-On Keep-Alive Watchdog Started ==="
 
 $iteration = 0
+$consecutiveTunnelFailures = 0
 
 try {
     while ((Get-Date) -lt $EndTime) {
@@ -141,27 +142,35 @@ try {
             Log-Message "[WATCHDOG] Starting Cloudflare Quick Tunnel for port 8000..."
             if (Test-Path $CfLog) { Remove-Item $CfLog -Force -ErrorAction SilentlyContinue }
             Start-Process -FilePath $CfExe -ArgumentList "tunnel --url http://127.0.0.1:8000 --logfile `"$CfLog`"" -WorkingDirectory $RootDir -WindowStyle Hidden
-            Start-Sleep -Seconds 6
+            Start-Sleep -Seconds 12
+            $consecutiveTunnelFailures = 0
             $newUrl = Get-ActiveTunnelUrl
             if ($newUrl) {
                 Set-Content -Path $TunnelUrlFile -Value $newUrl -ErrorAction SilentlyContinue
                 Log-Message "[TUNNEL LIVE] $newUrl"
             }
+            Start-Sleep -Seconds 15
+            continue
         }
 
-        # 4. Keep-alive heartbeat ping to Cloudflare Tunnel
+        # 4. Keep-alive heartbeat ping to Cloudflare Tunnel (only restart after 4 consecutive real failures)
         $TunnelUrl = Get-ActiveTunnelUrl
         if ($TunnelUrl) {
             Set-Content -Path $TunnelUrlFile -Value $TunnelUrl -ErrorAction SilentlyContinue
             try {
-                $tPing = Invoke-WebRequest -Uri "$TunnelUrl/api/health" -TimeoutSec 8 -UseBasicParsing -ErrorAction Stop
-                if ($tPing.StatusCode -eq 200 -and ($iteration % 20 -eq 1)) {
-                    Log-Message "[HEARTBEAT OK] AIOTA Backend & Tunnel healthy -> $TunnelUrl"
+                $tPing = Invoke-WebRequest -Uri "$TunnelUrl/api/health" -TimeoutSec 10 -UseBasicParsing -ErrorAction Stop
+                if ($tPing.StatusCode -eq 200) {
+                    $consecutiveTunnelFailures = 0
+                    if ($iteration % 20 -eq 1) {
+                        Log-Message "[HEARTBEAT OK] AIOTA Backend & Tunnel healthy -> $TunnelUrl"
+                    }
                 }
             } catch {
-                if ($iteration % 4 -eq 0) {
-                    Log-Message "[TUNNEL PROBE] Tunnel ping failed for $TunnelUrl; restarting cloudflared..."
+                $consecutiveTunnelFailures++
+                if ($consecutiveTunnelFailures -ge 4) {
+                    Log-Message "[TUNNEL PROBE] 4 consecutive failures for $TunnelUrl; restarting cloudflared..."
                     Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                    $consecutiveTunnelFailures = 0
                 }
             }
         }
