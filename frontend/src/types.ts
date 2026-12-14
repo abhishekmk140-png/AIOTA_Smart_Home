@@ -66,6 +66,7 @@ export type NodeStatus = {
   active_relays: number
   temperature: number | null
   humidity: number | null
+  air_quality?: number | null
   motion: boolean | null
 }
 

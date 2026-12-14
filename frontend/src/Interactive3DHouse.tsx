@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Maximize2, Minimize2, Thermometer, Users, UserCheck
+  Activity, Box, Maximize2, Minimize2, Thermometer, Users, UserCheck, Wind
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -18,6 +18,7 @@ interface Interactive3DHouseProps {
   onToggleDevice?: (device: Device, explicitState?: boolean) => void
   displayTemp: number
   displayHum: number
+  displayAqi?: number
   isOccupied: boolean
   wattageMap: Record<string, number>
 }
@@ -101,6 +102,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   onToggleDevice,
   displayTemp,
   displayHum,
+  displayAqi = 34,
   isOccupied,
   wattageMap,
 }: Interactive3DHouseProps) {
@@ -971,6 +973,9 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   const roomHum = roomNode?.humidity != null
     ? Math.round(roomNode.humidity)
     : Math.max(30, Math.min(88, Math.round(displayHum + (selectedIndex - 1) * 2)))
+  const roomAqi = roomNode?.air_quality != null
+    ? Math.max(0, Math.round(roomNode.air_quality))
+    : displayAqi
   const roomMotion = roomNode?.motion ?? (selectedIndex === 0 ? isOccupied : false)
   const roomDevices = devices.filter((d) => d.room_id === activeRoom.id)
   const roomActiveCount = roomDevices.filter((d) => d.is_on).length
@@ -1051,6 +1056,13 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
                 <div>
                   <small>Humidity</small>
                   <b>{roomHum}%</b>
+                </div>
+              </div>
+              <div className="house3d-sensor-pill">
+                <Wind size={14} color={roomAqi <= 50 ? '#2da44e' : roomAqi <= 100 ? '#f59e0b' : '#ef4444'} />
+                <div>
+                  <small>Air Quality</small>
+                  <b>{roomAqi} AQI</b>
                 </div>
               </div>
               <div className="house3d-sensor-pill">
