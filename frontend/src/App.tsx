@@ -3,7 +3,7 @@ import {
   AirVent, BarChart3, Bell, Bot, Check, ChevronRight, CircleHelp, Cpu, Edit2, Fan, Home,
   Lightbulb, Moon, MoreVertical, Play, Plus, Power,
   Search, Settings, Sun, Thermometer,
-  Trash2, Wifi, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
+  Trash2, Wifi, Wind, Zap, X, PlugZap, Activity as ActivityIcon, Sliders, Globe, RefreshCw
 } from 'lucide-react'
 import { api, wsUrl, DEFAULT_REMOTE_BACKEND } from './api'
 import type { Room, Device, Telemetry, Activity, Scene, NodeStatus, WifiNetworkInfo } from './types'
@@ -329,12 +329,14 @@ export default function App() {
   // Calibrate & filter temperature and humidity against sensor saturation/board self-heating
   const rawTemp = activeRoomNode?.temperature ?? latest?.temperature
   const rawHum = activeRoomNode?.humidity ?? latest?.humidity
+  const rawAqi = activeRoomNode?.air_quality ?? latest?.air_quality
   const displayTemp = rawTemp != null
     ? Math.max(15, Math.min(50, Number((rawTemp + tempOffset).toFixed(1))))
     : 25.4
   const displayHum = rawHum != null
     ? Math.max(20, Math.min(95, Math.round(rawHum + humOffset)))
     : 52
+  const displayAqi = rawAqi != null ? Math.max(0, Math.round(rawAqi)) : 34
   const activeCount = devices.filter((d) => d.is_on).length
   const onlineNodes = nodes.filter((n) => n.online).length
 
@@ -802,6 +804,13 @@ export default function App() {
                   <b>{displayHum}%</b>
                 </div>
               </div>
+              <div className="env-pill air">
+                <Wind size={18} />
+                <div className="env-pill-info">
+                  <small>Air Quality</small>
+                  <b>{displayAqi} AQI</b>
+                </div>
+              </div>
               <div className="env-pill power">
                 <Zap size={18} />
                 <div className="env-pill-info">
@@ -825,6 +834,7 @@ export default function App() {
               onToggleDevice={toggle}
               displayTemp={displayTemp}
               displayHum={displayHum}
+              displayAqi={displayAqi}
               isOccupied={isOccupied}
               wattageMap={WATTAGE}
             />
