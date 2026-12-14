@@ -148,7 +148,12 @@ export default function App() {
   const [connectingSsid, setConnectingSsid] = useState<string | null>(null)
   const [apiHostInput, setApiHostInput] = useState(() => {
     let saved = localStorage.getItem('aiota-backend-url')
-    if (saved && saved.includes('trycloudflare.com') && saved !== DEFAULT_REMOTE_BACKEND) {
+    const isHttpsSite = typeof window !== 'undefined' && window.location.protocol === 'https:'
+    if (
+      saved &&
+      ((saved.includes('trycloudflare.com') && saved !== DEFAULT_REMOTE_BACKEND) ||
+        (isHttpsSite && (saved.startsWith('http://') || saved.includes('vercel.app'))))
+    ) {
       localStorage.setItem('aiota-backend-url', DEFAULT_REMOTE_BACKEND)
       saved = DEFAULT_REMOTE_BACKEND
     }
@@ -249,6 +254,7 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'settings') return
     void scanWifiNetworks()
+    void testHostConnectionTarget(apiHostInput)
   }, [tab, scanWifiNetworks])
 
   useEffect(() => {
