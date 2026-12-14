@@ -3,8 +3,13 @@ export const DEFAULT_REMOTE_BACKEND ='https://vegetarian-jamie-kick-watching.try
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
     let saved = localStorage.getItem('aiota-backend-url')
-    // Automatically migrate stale / expired trycloudflare tunnel URLs to active tunnel
-    if (saved && saved.includes('trycloudflare.com') && saved !== DEFAULT_REMOTE_BACKEND) {
+    const isHttpsSite = window.location.protocol === 'https:'
+    // Automatically migrate stale trycloudflare, vercel, or insecure http:// URLs on HTTPS
+    if (
+      saved &&
+      ((saved.includes('trycloudflare.com') && saved !== DEFAULT_REMOTE_BACKEND) ||
+        (isHttpsSite && (saved.startsWith('http://') || saved.includes('vercel.app'))))
+    ) {
       localStorage.setItem('aiota-backend-url', DEFAULT_REMOTE_BACKEND)
       saved = DEFAULT_REMOTE_BACKEND
     }
