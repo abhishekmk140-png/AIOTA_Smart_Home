@@ -967,10 +967,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
 
   // Per-room sensor calibration offsets
   const roomNode = nodes.find((n) => n.room_name?.toLowerCase() === activeRoom.name.toLowerCase())
-  const roomTemp = roomNode?.temperature != null
+  const roomTemp = roomNode?.temperature != null && roomNode.temperature > 0
     ? Number(roomNode.temperature.toFixed(1))
     : Number((displayTemp + (selectedIndex - 1) * 0.6).toFixed(1))
-  const roomHum = roomNode?.humidity != null
+  const roomHum = roomNode?.humidity != null && roomNode.humidity > 0
     ? Math.round(roomNode.humidity)
     : Math.max(30, Math.min(88, Math.round(displayHum + (selectedIndex - 1) * 2)))
   const roomAqi = roomNode?.air_quality != null
