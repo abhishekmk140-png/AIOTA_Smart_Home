@@ -320,15 +320,23 @@ export default function App() {
   const activeRoom = rooms.find((r) => r.id === selectedRoomId) || rooms[0]
   const activeRoomNode = nodes.find((n) => n.room_name?.toLowerCase() === activeRoom?.name?.toLowerCase())
 
-  // Prioritize physical ESP32 telemetry from active room or 'aiota-living'
+  // Prioritize physical ESP32 telemetry from active room, or latest non-null reading across nodes
   const livingTelemetry = telemetry.filter((t) => t.node_id === 'aiota-living')
   const latest = livingTelemetry.length > 0 ? livingTelemetry[livingTelemetry.length - 1] : telemetry[telemetry.length - 1]
+  const latestTempRow = [...telemetry].reverse().find((t) => t.temperature != null && t.temperature > 0)
+  const latestHumRow = [...telemetry].reverse().find((t) => t.humidity != null && t.humidity > 0)
   const rawMotion = activeRoomNode?.motion ?? Boolean(latest?.motion)
   const isOccupied = pirInverted ? !rawMotion : rawMotion
 
   // Calibrate & filter temperature and humidity against sensor saturation/board self-heating
-  const rawTemp = activeRoomNode?.temperature ?? latest?.temperature
-  const rawHum = activeRoomNode?.humidity ?? latest?.humidity
+  const rawTemp =
+    activeRoomNode?.temperature != null && activeRoomNode.temperature > 0
+      ? activeRoomNode.temperature
+      : latestTempRow?.temperature
+  const rawHum =
+    activeRoomNode?.humidity != null && activeRoomNode.humidity > 0
+      ? activeRoomNode.humidity
+      : latestHumRow?.humidity
   const rawAqi = activeRoomNode?.air_quality ?? latest?.air_quality
   const displayTemp = rawTemp != null
     ? Math.max(15, Math.min(50, Number((rawTemp + tempOffset).toFixed(1))))
