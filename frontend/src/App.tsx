@@ -860,14 +860,34 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              <button
-                className="room-pill configure-pill"
-                onClick={() => setShowRoomConfig(true)}
-                title="Configure rooms (Add / Delete)"
-              >
-                <Sliders size={13} style={{ marginRight: 6 }} />
-                Configure Rooms
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {activeRoom && (
+                  <>
+                    <button
+                      className="master-chip on"
+                      onClick={() => handleToggleRoom(activeRoom.id, true)}
+                      title={`Turn all devices ON in ${activeRoom.name}`}
+                    >
+                      ALL ON
+                    </button>
+                    <button
+                      className="master-chip off"
+                      onClick={() => handleToggleRoom(activeRoom.id, false)}
+                      title={`Turn all devices OFF in ${activeRoom.name}`}
+                    >
+                      ALL OFF
+                    </button>
+                  </>
+                )}
+                <button
+                  className="room-pill configure-pill"
+                  onClick={() => setShowRoomConfig(true)}
+                  title="Configure rooms (Add / Delete)"
+                >
+                  <Sliders size={13} style={{ marginRight: 6 }} />
+                  Configure Rooms
+                </button>
+              </div>
             </div>
 
             {/* Native Responsive Device Grid (Fullscreen Laptop / 2-Col Mobile) */}

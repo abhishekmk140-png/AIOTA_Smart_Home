@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
-  Activity, Box, Maximize2, Minimize2, Thermometer, Users, UserCheck, Wind
+  Box, Maximize2, Minimize2
 } from 'lucide-react'
 import type { Device, NodeStatus, Room, Telemetry } from './types'
 
@@ -94,17 +94,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
   theme,
   rooms,
   devices,
-  nodes,
   selectedRoomId,
   onSelectRoom,
   onRoomLightFocus,
-  onToggleRoom,
   onToggleDevice,
-  displayTemp,
-  displayHum,
-  displayAqi = 34,
-  isOccupied,
-  wattageMap,
 }: Interactive3DHouseProps) {
   const mountRef = useRef<HTMLDivElement>(null)
   const yawRef = useRef(0)
@@ -149,19 +142,13 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     return base
   }, [rooms])
 
-  const selectedIndex = Math.max(
-    0,
-    threeRooms.findIndex((r) => r.id === selectedRoomId)
-  )
-  const activeRoom = threeRooms[selectedIndex] || threeRooms[0]
-
   const roomsRef = useRef(threeRooms)
   const devicesRef = useRef(devices)
   const selectedIdRef = useRef(selectedRoomId)
   const onSelectRoomRef = useRef(onSelectRoom)
   const onRoomLightFocusRef = useRef(onRoomLightFocus)
   const onToggleDeviceRef = useRef(onToggleDevice)
-  const syncVisualsRef = useRef<() => void>(() => {})
+  const syncVisualsRef = useRef<() => void>(() => { })
 
   useEffect(() => {
     roomsRef.current = threeRooms
@@ -386,36 +373,36 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     addCutWall(-2.7, 6.2, 6.6, 0.22)    // Bottom wall
     addCutWall(0.6, 2.95, 0.22, 6.5)    // Right wall (leaves top-right doorway Z = -1.5..-0.3)
 
-    // Swinging Framed Glass Doors matching sketch arcs
-    ;[
-      [-1.8, -6.0, -0.7],   // Restroom door
-      [-1.8, -3.5, -0.7],   // Kitchen door
-      [-0.85, -3.2, 1.2],   // Corridor left partition door
-      [-0.15, -3.2, -1.2],  // Corridor right partition door
-      [0.8, -3.2, 0.85],    // Employee Cabin door
-      [0.6, -0.9, -0.75],   // Conference Room top-right door
-      [-5.65, 7.25, 0.85],  // Bottom-left Main Entrance door
-    ].forEach(([dx, dz, rot]) => {
-      const doorGroup = new THREE.Group()
-      doorGroup.position.set(dx, 0, dz)
-      doorGroup.rotation.y = rot
+      // Swinging Framed Glass Doors matching sketch arcs
+      ;[
+        [-1.8, -6.0, -0.7],   // Restroom door
+        [-1.8, -3.5, -0.7],   // Kitchen door
+        [-0.85, -3.2, 1.2],   // Corridor left partition door
+        [-0.15, -3.2, -1.2],  // Corridor right partition door
+        [0.8, -3.2, 0.85],    // Employee Cabin door
+        [0.6, -0.9, -0.75],   // Conference Room top-right door
+        [-5.65, 7.25, 0.85],  // Bottom-left Main Entrance door
+      ].forEach(([dx, dz, rot]) => {
+        const doorGroup = new THREE.Group()
+        doorGroup.position.set(dx, 0, dz)
+        doorGroup.rotation.y = rot
 
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.78, 0.88), glassDoorMat)
-      pane.position.y = 0.92
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.95), wallCapMat)
-      topBar.position.y = 1.83
-      const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.95), wallCapMat)
-      botBar.position.y = 0.03
-      const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.05), wallCapMat)
-      sideLeft.position.set(0, 0.925, -0.45)
-      const sideRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.05), wallCapMat)
-      sideRight.position.set(0, 0.925, 0.45)
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.03), whiteTrimMat)
-      handle.position.set(0, 0.92, 0.34)
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.78, 0.88), glassDoorMat)
+        pane.position.y = 0.92
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.95), wallCapMat)
+        topBar.position.y = 1.83
+        const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.95), wallCapMat)
+        botBar.position.y = 0.03
+        const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.05), wallCapMat)
+        sideLeft.position.set(0, 0.925, -0.45)
+        const sideRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.05), wallCapMat)
+        sideRight.position.set(0, 0.925, 0.45)
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.03), whiteTrimMat)
+        handle.position.set(0, 0.92, 0.34)
 
-      doorGroup.add(pane, topBar, botBar, sideLeft, sideRight, handle)
-      houseGroup.add(doorGroup)
-    })
+        doorGroup.add(pane, topBar, botBar, sideLeft, sideRight, handle)
+        houseGroup.add(doorGroup)
+      })
 
     // =========================================================================
     // FURNITURE & FIXTURES MATCHING HAND-DRAWN SKETCH
@@ -441,10 +428,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     empTable.position.set(3.1, 0.72, -5.7)
     empTable.castShadow = true
     houseGroup.add(empTable)
-    ;[1.9, 2.7, 3.5, 4.3].forEach((cx) => {
-      addOfficeChair(cx, -6.9, 0)
-      addOfficeChair(cx, -4.5, Math.PI)
-    })
+      ;[1.9, 2.7, 3.5, 4.3].forEach((cx) => {
+        addOfficeChair(cx, -6.9, 0)
+        addOfficeChair(cx, -4.5, Math.PI)
+      })
     addLaptop(2.2, 0.78, -6.0, 0.1)
     addLaptop(3.4, 0.78, -5.4, Math.PI - 0.1)
     addLaptop(4.1, 0.78, -6.0, -0.15)
@@ -455,10 +442,10 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     confTable.position.set(-2.7, 0.72, 2.35)
     confTable.castShadow = true
     houseGroup.add(confTable)
-    ;[0.65, 1.8, 2.95, 4.1].forEach((cz) => {
-      addOfficeChair(-4.25, cz, Math.PI / 2)
-      addOfficeChair(-1.15, cz, -Math.PI / 2)
-    })
+      ;[0.65, 1.8, 2.95, 4.1].forEach((cz) => {
+        addOfficeChair(-4.25, cz, Math.PI / 2)
+        addOfficeChair(-1.15, cz, -Math.PI / 2)
+      })
     addLaptop(-3.1, 0.78, 1.3, Math.PI / 2)
     addLaptop(-2.3, 0.78, 2.8, -Math.PI / 2)
     addPlant(-5.35, -0.95)
@@ -472,14 +459,14 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.3, 0.7, 12), fanMetalMat)
       leg.position.set(rx, 0.35, rz)
       houseGroup.add(top, leg)
-      ;[
-        [0, -1.28, 0],
-        [0, 1.28, Math.PI],
-        [-1.28, 0, Math.PI / 2],
-        [1.28, 0, -Math.PI / 2],
-      ].forEach(([ox, oz, rot]) => {
-        addOfficeChair(rx + ox, rz + oz, rot)
-      })
+        ;[
+          [0, -1.28, 0],
+          [0, 1.28, Math.PI],
+          [-1.28, 0, Math.PI / 2],
+          [1.28, 0, -Math.PI / 2],
+        ].forEach(([ox, oz, rot]) => {
+          addOfficeChair(rx + ox, rz + oz, rot)
+        })
     }
     addRoundLoungeSet(3.3, -0.2)
     addRoundLoungeSet(3.3, 3.85)
@@ -505,109 +492,109 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       fans: Array<[number, number, number]>
       ac: [number, number, number]
     }> = [
-      {
-        // Room 1: Visitor Lounge & Entrance (THE GALLERY)
-        cx: 3.3,
-        cz: 2.5,
-        w: 5.2,
-        d: 11.0,
-        accent: 0x0d5bd9,
-        lightGroups: [
-          {
-            // Upper Visitor Lounge T-connected group (1 relay)
-            bulbs: [
-              [1.8, 2.75, -1.0],
-              [4.7, 2.75, -2.0],
-              [4.7, 2.75, 0.0],
-            ],
-            wires: [
-              [[4.7, 2.9, -2.0], [4.7, 2.9, 0.0]],
-              [[1.8, 2.9, -1.0], [4.7, 2.9, -1.0]],
-            ],
-          },
-          {
-            // Lower Visitor Lounge T-connected group (1 relay)
-            bulbs: [
-              [1.7, 2.75, 3.8],
-              [4.8, 2.75, 3.8],
-              [3.25, 2.75, 5.2],
-            ],
-            wires: [
-              [[1.7, 2.9, 3.8], [4.8, 2.9, 3.8]],
-              [[3.25, 2.9, 3.8], [3.25, 2.9, 5.2]],
-            ],
-          },
-          {
-            // Entrance connected light pair (1 relay)
-            bulbs: [
-              [-2.2, 2.75, 7.2],
-              [3.2, 2.75, 7.2],
-            ],
-            wires: [[[ -2.2, 2.9, 7.2], [3.2, 2.9, 7.2]]],
-          },
-        ],
-        fans: [
-          [3.25, 2.65, -2.2],
-          [3.25, 2.65, 2.55],
-        ],
-        ac: [3.3, 1.75, -2.92],
-      },
-      {
-        // Room 2: Employee Cabin (ENGINEERING HUB)
-        cx: 3.1,
-        cz: -5.7,
-        w: 5.6,
-        d: 4.8,
-        accent: 0x0ea5e9,
-        lightGroups: [
-          {
-            // Left vertical connected pair (1 relay)
-            bulbs: [
-              [1.4, 2.75, -7.2],
-              [1.4, 2.75, -4.2],
-            ],
-            wires: [[[1.4, 2.9, -7.2], [1.4, 2.9, -4.2]]],
-          },
-          {
-            // Middle vertical connected pair (1 relay)
-            bulbs: [
-              [3.1, 2.75, -7.2],
-              [3.1, 2.75, -4.2],
-            ],
-            wires: [[[3.1, 2.9, -7.2], [3.1, 2.9, -4.2]]],
-          },
-          {
-            // Right vertical connected pair (1 relay)
-            bulbs: [
-              [4.8, 2.75, -7.2],
-              [4.8, 2.75, -4.2],
-            ],
-            wires: [[[4.8, 2.9, -7.2], [4.8, 2.9, -4.2]]],
-          },
-        ],
-        fans: [
-          [2.25, 2.65, -5.7],
-          [3.95, 2.65, -5.7],
-        ],
-        ac: [3.1, 1.75, -7.95],
-      },
-      {
-        // Room 3: Conference Room (CONFERENCE) — 4 individual lights + 1 center fan
-        cx: -2.7,
-        cz: 2.35,
-        w: 6.4,
-        d: 7.4,
-        accent: 0x2da44e,
-        lightGroups: [
-          { bulbs: [[-4.4, 2.75, 0.3]], wires: [] },
-          { bulbs: [[-1.0, 2.75, 0.3]], wires: [] },
-          { bulbs: [[-4.4, 2.75, 4.4]], wires: [] },
-          { bulbs: [[-1.0, 2.75, 4.4]], wires: [] },
-        ],
-        fans: [[-2.7, 2.65, 2.35]],
-        ac: [-2.7, 1.75, -1.25],
-      },
-    ]
+        {
+          // Room 1: Visitor Lounge & Entrance (THE GALLERY)
+          cx: 3.3,
+          cz: 2.5,
+          w: 5.2,
+          d: 11.0,
+          accent: 0x0d5bd9,
+          lightGroups: [
+            {
+              // Upper Visitor Lounge T-connected group (1 relay)
+              bulbs: [
+                [1.8, 2.75, -1.0],
+                [4.7, 2.75, -2.0],
+                [4.7, 2.75, 0.0],
+              ],
+              wires: [
+                [[4.7, 2.9, -2.0], [4.7, 2.9, 0.0]],
+                [[1.8, 2.9, -1.0], [4.7, 2.9, -1.0]],
+              ],
+            },
+            {
+              // Lower Visitor Lounge T-connected group (1 relay)
+              bulbs: [
+                [1.7, 2.75, 3.8],
+                [4.8, 2.75, 3.8],
+                [3.25, 2.75, 5.2],
+              ],
+              wires: [
+                [[1.7, 2.9, 3.8], [4.8, 2.9, 3.8]],
+                [[3.25, 2.9, 3.8], [3.25, 2.9, 5.2]],
+              ],
+            },
+            {
+              // Entrance connected light pair (1 relay)
+              bulbs: [
+                [-2.2, 2.75, 7.2],
+                [3.2, 2.75, 7.2],
+              ],
+              wires: [[[-2.2, 2.9, 7.2], [3.2, 2.9, 7.2]]],
+            },
+          ],
+          fans: [
+            [3.25, 2.65, -2.2],
+            [3.25, 2.65, 2.55],
+          ],
+          ac: [3.3, 1.75, -2.92],
+        },
+        {
+          // Room 2: Employee Cabin (ENGINEERING HUB)
+          cx: 3.1,
+          cz: -5.7,
+          w: 5.6,
+          d: 4.8,
+          accent: 0x0ea5e9,
+          lightGroups: [
+            {
+              // Left vertical connected pair (1 relay)
+              bulbs: [
+                [1.4, 2.75, -7.2],
+                [1.4, 2.75, -4.2],
+              ],
+              wires: [[[1.4, 2.9, -7.2], [1.4, 2.9, -4.2]]],
+            },
+            {
+              // Middle vertical connected pair (1 relay)
+              bulbs: [
+                [3.1, 2.75, -7.2],
+                [3.1, 2.75, -4.2],
+              ],
+              wires: [[[3.1, 2.9, -7.2], [3.1, 2.9, -4.2]]],
+            },
+            {
+              // Right vertical connected pair (1 relay)
+              bulbs: [
+                [4.8, 2.75, -7.2],
+                [4.8, 2.75, -4.2],
+              ],
+              wires: [[[4.8, 2.9, -7.2], [4.8, 2.9, -4.2]]],
+            },
+          ],
+          fans: [
+            [2.25, 2.65, -5.7],
+            [3.95, 2.65, -5.7],
+          ],
+          ac: [3.1, 1.75, -7.95],
+        },
+        {
+          // Room 3: Conference Room (CONFERENCE) — 4 individual lights + 1 center fan
+          cx: -2.7,
+          cz: 2.35,
+          w: 6.4,
+          d: 7.4,
+          accent: 0x2da44e,
+          lightGroups: [
+            { bulbs: [[-4.4, 2.75, 0.3]], wires: [] },
+            { bulbs: [[-1.0, 2.75, 0.3]], wires: [] },
+            { bulbs: [[-4.4, 2.75, 4.4]], wires: [] },
+            { bulbs: [[-1.0, 2.75, 4.4]], wires: [] },
+          ],
+          fans: [[-2.7, 2.65, 2.35]],
+          ac: [-2.7, 1.75, -1.25],
+        },
+      ]
 
     roomConfigs.forEach((cfg, idx) => {
       const roomObj = roomsRef.current[idx]
@@ -949,7 +936,7 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     animate()
 
     return () => {
-      syncVisualsRef.current = () => {}
+      syncVisualsRef.current = () => { }
       cancelAnimationFrame(rafId)
       domEl.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
@@ -965,28 +952,6 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
     }
   }, [theme])
 
-  // Per-room sensor calibration offsets
-  const roomNode = nodes.find((n) => n.room_name?.toLowerCase() === activeRoom.name.toLowerCase())
-  const roomTemp = roomNode?.temperature != null && roomNode.temperature > 0
-    ? Number(roomNode.temperature.toFixed(1))
-    : Number((displayTemp + (selectedIndex - 1) * 0.6).toFixed(1))
-  const roomHum = roomNode?.humidity != null && roomNode.humidity > 0
-    ? Math.round(roomNode.humidity)
-    : Math.max(30, Math.min(88, Math.round(displayHum + (selectedIndex - 1) * 2)))
-  const roomAqi = roomNode?.air_quality != null
-    ? Math.max(0, Math.round(roomNode.air_quality))
-    : displayAqi
-  const roomMotion = roomNode?.motion ?? (selectedIndex === 0 ? isOccupied : false)
-  const roomDevices = devices.filter((d) => d.room_id === activeRoom.id)
-  const roomActiveCount = roomDevices.filter((d) => d.is_on).length
-  const totalActiveCount = devices.filter((d) => d.is_on).length
-  const totalOffCount = Math.max(0, devices.length - totalActiveCount)
-  const totalLights = devices.filter((d) => d.kind === 'light' && d.name.trim().toUpperCase() !== 'AC')
-  const totalLightsOn = totalLights.filter((d) => d.is_on).length
-  const totalFans = devices.filter((d) => d.kind === 'fan')
-  const totalFansOn = totalFans.filter((d) => d.is_on).length
-  const roomWatts = roomDevices.reduce((s, d) => (d.is_on ? s + (wattageMap[d.kind] || 30) : s), 0)
-
   return (
     <div className={`house3d-wrapper ${isFullscreen ? 'has-fullscreen' : ''}`}>
       <div className="house3d-header">
@@ -999,125 +964,28 @@ export const Interactive3DHouse = memo(function Interactive3DHouse({
       </div>
 
       <div className="house3d-body">
-          {/* Interactive 3D Floorplan Canvas */}
-          <div className={`house3d-stage ${isFullscreen ? 'is-fullscreen' : ''}`}>
-            <div ref={mountRef} className="house3d-canvas" />
-            <button
-              type="button"
-              className="house3d-fullscreen-btn"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => setIsFullscreen((v) => !v)}
-              title={isFullscreen ? 'Minimize 3D View (Esc)' : 'Maximize 3D View'}
-              aria-label={isFullscreen ? 'Minimize 3D View' : 'Maximize 3D View'}
-            >
-              {isFullscreen ? (
-                <>
-                  <Minimize2 size={16} />
-                  <span>Minimize</span>
-                </>
-              ) : (
-                <Maximize2 size={16} />
-              )}
-            </button>
-          </div>
-
-          {/* Selected Room Sensor & Appliance Panel */}
-          <div className="house3d-inspector">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <div>
-                <h4 style={{ margin: 0, fontSize: 15 }}>{activeRoom.name}</h4>
-                <small style={{ color: 'var(--muted)', fontSize: 11 }}>
-                  {roomActiveCount} of {roomDevices.length} appliances active · {roomWatts}W
-                </small>
-              </div>
-              {activeRoom.id > 0 && (
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button className="master-chip on" onClick={() => onToggleRoom(activeRoom.id, true)}>
-                    ALL ON
-                  </button>
-                  <button className="master-chip off" onClick={() => onToggleRoom(activeRoom.id, false)}>
-                    ALL OFF
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Room Sensor Readings Strip */}
-            <div className="house3d-sensors-grid">
-              <div className="house3d-sensor-pill">
-                <Thermometer size={14} color="#f59e0b" />
-                <div>
-                  <small>Temp</small>
-                  <b>{roomTemp}°C</b>
-                </div>
-              </div>
-              <div className="house3d-sensor-pill">
-                <Activity size={14} color="#06b6d4" />
-                <div>
-                  <small>Humidity</small>
-                  <b>{roomHum}%</b>
-                </div>
-              </div>
-              <div className="house3d-sensor-pill">
-                <Wind size={14} color={roomAqi <= 50 ? '#2da44e' : roomAqi <= 100 ? '#f59e0b' : '#ef4444'} />
-                <div>
-                  <small>Air Quality</small>
-                  <b>{roomAqi} AQI</b>
-                </div>
-              </div>
-              <div className="house3d-sensor-pill">
-                {roomMotion ? <Users size={14} color="#2da44e" /> : <UserCheck size={14} color="#64748b" />}
-                <div>
-                  <small>HMMD mmWave</small>
-                  <b>{roomMotion ? 'Present' : 'Not Present'}</b>
-                </div>
-              </div>
-            </div>
-
-            {/* All-Rooms Total Devices ON / OFF Summary */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <div
-                style={{
-                  background: 'var(--green-glow)',
-                  border: '1px solid rgba(45, 164, 78, 0.3)',
-                  borderRadius: 12,
-                  padding: '10px 12px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div>
-                  <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block' }}>Total Devices ON</small>
-                  <b style={{ fontSize: 20, color: 'var(--green)' }}>{totalActiveCount}</b>
-                </div>
-                <span style={{ fontSize: 10.5, color: 'var(--muted)', textAlign: 'right' }}>
-                  {totalLightsOn} Lights<br />{totalFansOn} Fans
-                </span>
-              </div>
-
-              <div
-                style={{
-                  background: 'var(--panel)',
-                  border: '1px solid var(--line)',
-                  borderRadius: 12,
-                  padding: '10px 12px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div>
-                  <small style={{ color: 'var(--muted)', fontSize: 11, display: 'block' }}>Total Devices OFF</small>
-                  <b style={{ fontSize: 20, color: 'var(--text)' }}>{totalOffCount}</b>
-                </div>
-                <span style={{ fontSize: 10.5, color: 'var(--muted)', textAlign: 'right' }}>
-                  {Math.max(0, totalLights.length - totalLightsOn)} Lights<br />{Math.max(0, totalFans.length - totalFansOn)} Fans
-                </span>
-              </div>
-            </div>
-          </div>
+        {/* Interactive 3D Floorplan Canvas */}
+        <div className={`house3d-stage ${isFullscreen ? 'is-fullscreen' : ''}`}>
+          <div ref={mountRef} className="house3d-canvas" />
+          <button
+            type="button"
+            className="house3d-fullscreen-btn"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setIsFullscreen((v) => !v)}
+            title={isFullscreen ? 'Minimize 3D View (Esc)' : 'Maximize 3D View'}
+            aria-label={isFullscreen ? 'Minimize 3D View' : 'Maximize 3D View'}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 size={16} />
+                <span>Minimize</span>
+              </>
+            ) : (
+              <Maximize2 size={16} />
+            )}
+          </button>
         </div>
+      </div>
     </div>
   )
 })
